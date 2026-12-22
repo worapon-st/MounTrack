@@ -1,0 +1,41 @@
+//! Writes the TypeScript types. `npm run types` updates the file, and the normal
+//! test run fails while it is out of date.
+
+use ts_rs::{Config, TS};
+
+use crate::{error, model};
+
+const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/api/types.gen.ts");
+
+fn render() -> String {
+    let config = Config::default();
+    let mut out = String::from("// Generated from Rust by `npm run types`. Do not edit.\n");
+    macro_rules! export {
+        ($($type:ty),* $(,)?) => {
+            $(out.push_str(&format!("\nexport {}\n", <$type as TS>::decl(&config)));)*
+        };
+    }
+    export![
+        error::ErrorKind,
+        error::AppError,
+        model::Space,
+        model::TabTarget,
+        model::OpenTabs,
+        model::Theme,
+        model::Settings,
+    ];
+    out
+}
+
+#[test]
+#[allow(clippy::unwrap_used)]
+#[ignore = "writes a file, run it with npm run types"]
+fn write_types() {
+    std::fs::write(FILE, render()).unwrap();
+}
+
+#[test]
+fn types_are_current() {
+    let saved = std::fs::read_to_string(FILE).unwrap_or_default().replace("\r\n", "\n");
+    assert!(saved == render(), "src/api/types.gen.ts is out of date. Run npm run types.");
+}
