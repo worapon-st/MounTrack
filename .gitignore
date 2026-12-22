@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-fake
+*.local
+.dev-data
+src-tauri/target
+src-tauri/gen
+test-results
+playwright-report
+shots
