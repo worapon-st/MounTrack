@@ -87,6 +87,8 @@ export function createWriter(client: QueryClient) {
     write,
     run,
     settled,
+    /** Shows a change that was made in the capture window. */
+    hear: (delta: Delta) => show(client, delta),
     undo: () => takeBack(api.undo, "Undid", "Nothing to undo."),
     redo: () => takeBack(api.redo, "Redid", "Nothing to redo."),
   };

@@ -275,4 +275,8 @@ closed: Array<string>,
 /**
  * The view each space, folder and list was last shown in, by its id.
  */
-lastView: { [key in string]: string }, };
+lastView: { [key in string]: string }, 
+/**
+ * Opens the capture window from any program, such as `Ctrl+Alt+KeyN`. Empty means no key.
+ */
+captureKey: string, };

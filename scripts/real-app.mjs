@@ -15,13 +15,16 @@ const freePort = () =>
     });
   });
 
-/** `launch(name)` keeps its data in `folder`/`name`, so the same name starts the same app again. */
+/**
+ * `launch(name)` keeps its data in `folder`/`name`, so the same name starts the same app again.
+ * Without `captureKey` the app takes no key from the whole computer.
+ */
 export async function realApp(build) {
   const exe = join("src-tauri", "target", build, process.platform === "win32" ? "workbench.exe" : "workbench");
   const folder = await mkdtemp(join(tmpdir(), "workbench-e2e-"));
   const running = new Set();
 
-  async function launch(name) {
+  async function launch(name, { captureKey = "" } = {}) {
     const port = await freePort();
     const started = Date.now();
     const child = spawn(exe, {
@@ -29,6 +32,7 @@ export async function realApp(build) {
       env: {
         ...process.env,
         WORKBENCH_DATA_DIR: join(folder, name),
+        WORKBENCH_CAPTURE_KEY: captureKey,
         WEBVIEW2_USER_DATA_FOLDER: join(folder, `${name}-webview`),
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
       },
@@ -44,7 +48,8 @@ export async function realApp(build) {
       })
       .toBe(true);
     const [context] = browser.contexts();
-    const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+    const isMain = (candidate) => !candidate.url().includes("window=capture");
+    const page = context.pages().find(isMain) ?? (await context.waitForEvent("page", isMain));
     await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
     const isVisible = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "main" }));
     await expect.poll(isVisible, { timeout: 10_000, intervals: [20] }).toBe(true);
@@ -65,7 +70,13 @@ export async function realApp(build) {
     const close = () => goAway(() => page.getByTitle("Close Workbench").click({ timeout: 3_000 }));
     /** Like Alt+F4 or the taskbar: nothing on the page loses the focus first. */
     const closeFromOutside = () => goAway(() => page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })));
-    return { page, close, closeFromOutside, seconds };
+    /** The small window that the key opens. It is made a little after the start. */
+    const captureWindow = async () => {
+      const find = () => context.pages().find((candidate) => !isMain(candidate));
+      await expect.poll(() => find() !== undefined, { timeout: 15_000, intervals: [50] }).toBe(true);
+      return find();
+    };
+    return { page, captureWindow, close, closeFromOutside, seconds };
   }
 
   async function cleanUp() {

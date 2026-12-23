@@ -177,6 +177,10 @@
     font-synthesis: none;
     -webkit-font-smoothing: antialiased;
   }
+  /* What is behind the small capture window shows around its field. */
+  [data-window="capture"] body {
+    background: transparent;
+  }
   h1,
   h2,
   h3 {

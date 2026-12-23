@@ -20,7 +20,7 @@ interface Step {
 export function createFakeApi(name = "empty"): Api {
   const scenario = scenarioNamed(name);
   const { delay = 0, failWrite = false, failSave = false } = scenario;
-  let { failLoad = false } = scenario;
+  let { failLoad = false, keyTaken = false } = scenario;
   let world = scenario.start;
   let trash: Deleted[] = [];
   let past: Step[] = [];
@@ -29,7 +29,7 @@ export function createFakeApi(name = "empty"): Api {
   const backups = fakeBackups(name);
   let open: OpenTabs = { tabs: [], active: 0 };
   let favourites: TabTarget[] = [];
-  let settings: Settings = { theme: "dark", sidebarCollapsed: false, progressHidden: false, closed: [], lastView: {} };
+  let settings: Settings = { theme: "dark", sidebarCollapsed: false, progressHidden: false, closed: [], lastView: {}, captureKey: "Ctrl+Alt+KeyN" };
 
   const answer = async <T>(value: () => T, fails = false): Promise<T> => {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -168,6 +168,16 @@ export function createFakeApi(name = "empty"): Api {
     settings: {
       load: () => answer(() => settings, failLoad),
       save: (next) => answer(() => void (settings = structuredClone(next)), failSave),
+    },
+    capture: {
+      problem: () => answer(() => (keyTaken ? "Another program already uses Ctrl + Alt + N. Choose other keys." : null)),
+      changeKey: (to) =>
+        answer(() => {
+          if (to === "Ctrl+Alt+Space") refuse("Another program already uses Ctrl + Alt + Space. Choose other keys.");
+          keyTaken = false;
+        }),
+      hide: () => answer(() => undefined),
+      onWritten: () => () => undefined,
     },
     backups: {
       status: () => answer(() => backups),

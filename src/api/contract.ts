@@ -72,6 +72,16 @@ export interface Api {
     load(): Promise<Settings>;
     save(settings: Settings): Promise<void>;
   };
+  /** The small window over other programs, and the key that opens it. */
+  capture: {
+    /** Why the key does not work, or null. The first call turns the key on. */
+    problem(): Promise<string | null>;
+    /** Such as `Ctrl+Alt+KeyN`, or empty for no key. Rejects when another program has it. Saving it is up to the caller. */
+    changeKey(to: string): Promise<void>;
+    hide(): Promise<void>;
+    /** Hears about what was written in that window. Answers with a way to stop. */
+    onWritten(listener: (delta: Delta) => void): () => void;
+  };
   backups: {
     status(): Promise<BackupStatus>;
     make(): Promise<BackupStatus>;

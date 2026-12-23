@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { api } from "@/api";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { applyTheme, settingsQuery } from "@/features/settings/use-settings";
+import { CaptureWindow } from "@/features/capture/capture-window";
 import { Shell } from "@/features/shell/shell";
 import "@/styles/index.css";
 
@@ -17,6 +18,9 @@ const client = new QueryClient({
     mutations: local,
   },
 });
+
+const isCapture = new URLSearchParams(location.search).get("window") === "capture";
+if (isCapture) document.documentElement.dataset["window"] = "capture";
 
 // The web view's own menu offers Reload and Print. Text fields keep theirs.
 if (import.meta.env.PROD) {
@@ -40,11 +44,12 @@ void client
         <QueryClientProvider client={client}>
           <MotionConfig reducedMotion="user">
             <TooltipProvider delayDuration={400}>
-              <Shell />
+              {isCapture ? <CaptureWindow /> : <Shell />}
             </TooltipProvider>
           </MotionConfig>
         </QueryClientProvider>
       </StrictMode>,
     );
-    requestAnimationFrame(() => requestAnimationFrame(() => void api.window.show()));
+    // The key shows the other window.
+    if (!isCapture) requestAnimationFrame(() => requestAnimationFrame(() => void api.window.show()));
   });

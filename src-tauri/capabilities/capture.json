@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture",
+  "description": "What the small window over other programs may do",
+  "windows": ["capture"],
+  "permissions": ["core:event:default", "core:window:allow-hide"]
+}

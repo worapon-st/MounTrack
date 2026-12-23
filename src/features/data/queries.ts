@@ -27,6 +27,9 @@ export const timeQuery = (from: string, to: string) =>
     queryFn: () => api.load.time(startOf(from).toISOString(), startOf(addDays(to, 1)).toISOString()),
   });
 
+/** Why the global key does not work, or null. Asking turns it on. */
+export const captureKeyQuery = queryOptions({ queryKey: ["captureKey"], queryFn: api.capture.problem });
+
 export const messagesQuery = (wanted: MessageQuery) =>
   queryOptions({ queryKey: ["messages", wanted.tag, wanted.including, wanted.limit], queryFn: () => api.load.messages(wanted) });
 

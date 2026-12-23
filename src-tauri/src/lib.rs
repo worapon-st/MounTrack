@@ -1,6 +1,7 @@
 pub mod backup;
 #[cfg(test)]
 mod bindings;
+mod capture;
 mod commands;
 pub mod day;
 pub mod db;
@@ -14,14 +15,22 @@ pub mod sort_key;
 
 use std::time::Duration;
 
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 
 pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .on_window_event(|window, event| {
+            // The capture window is hidden, not closed, so it would keep the app running.
+            if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
         .setup(|app| {
             app.manage(commands::Db::new(paths::data_dir(app.handle())));
+            app.manage(capture::Key::default());
             commands::keep_backed_up(app.handle().clone());
 
             // The UI shows the window after its first paint, so there is no flash.
@@ -62,6 +71,8 @@ pub fn run() {
             commands::save_tabs,
             commands::load_settings,
             commands::save_settings,
+            commands::capture_key_problem,
+            commands::change_capture_key,
         ])
         .run(tauri::generate_context!());
 

@@ -73,6 +73,9 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "capture-task", scenario: "demo", open: (page) => capture(page, "Buy a backup SSD before 31 Dec 5pm !high #home") },
   { name: "capture-note", scenario: "demo", open: (page) => capture(page, "ไอเดีย: ทำหน้าสรุปงานที่เสร็จในแต่ละสัปดาห์ #ux") },
   { name: "capture-stress", scenario: "stress", width: 1024, open: (page) => capture(page, "ส่งรายงานการย้ายห้องทำงานเก่าไปยังอาคารใหม่ รวมถึงระบบไฟฟ้า โต๊ะช่าง และรายชื่อคนที่ถือกุญแจ ทุกวันศุกร์ ด่วน #สวนหลังบ้าน #a-very-long-tag-name-that-does-not-want-to-end") },
+  { name: "capture-window", scenario: "demo&window=capture", width: 704, height: 620, open: (page) => page.getByRole("textbox").fill("Call the bank tomorrow at 10 #home") },
+  { name: "capture-window-date", scenario: "demo&window=capture", width: 704, height: 620, open: async (page) => (await page.getByRole("textbox").fill("Call the bank tomorrow at 10"), await page.getByRole("button", { name: /Due date/ }).click()) },
+  { name: "capture-key", scenario: "key-taken", open: async (page) => (await openSettings(page), await page.getByRole("button", { name: "Dismiss" }).click()) },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
   { name: "trash", scenario: "demo", open: deleteSome },
@@ -90,7 +93,7 @@ const screens: { name: string; scenario: string; width?: number; height?: number
 ];
 
 async function openSettings(page: Page) {
-  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
 }
 async function choose(page: Page, text: string) {
   await page.keyboard.press("Control+KeyK");

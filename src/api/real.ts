@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Api } from "./contract";
+import type { Delta } from "./types.gen";
 
 export const realApi: Api = {
   load: {
@@ -40,6 +41,15 @@ export const realApi: Api = {
   settings: {
     load: () => invoke("load_settings"),
     save: (settings) => invoke("save_settings", { settings }),
+  },
+  capture: {
+    problem: () => invoke("capture_key_problem"),
+    changeKey: (to) => invoke("change_capture_key", { to }),
+    hide: () => getCurrentWindow().hide(),
+    onWritten: (listener) => {
+      const listening = getCurrentWindow().listen<Delta>("captured", ({ payload }) => listener(payload));
+      return () => void listening.then((stop) => stop());
+    },
   },
   backups: {
     status: () => invoke("backup_status"),

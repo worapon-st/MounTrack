@@ -4,6 +4,7 @@ import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { Toaster } from "@/components/ui/toast";
 import { BackupList } from "@/features/backups/backup-list";
+import { useCaptureWindow } from "@/features/capture/use-capture-window";
 import { ChatPage } from "@/features/chat/chat-page";
 import { ComponentsPage } from "@/features/components/components-page";
 import { structureQuery, tasksQuery } from "@/features/data/queries";
@@ -121,6 +122,7 @@ function Window({ saveFailed, ...data }: WindowProps) {
     setOverlay,
   };
   const commands = buildCommands(shell);
+  useCaptureWindow(writer.hear, shell.open);
   useShortcuts(commands, overlay);
   const target = activeTarget(shell.tabs);
 

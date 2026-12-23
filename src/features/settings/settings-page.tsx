@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { BackupList } from "@/features/backups/backup-list";
 import { useBackupActions, useBackups } from "@/features/backups/use-backups";
+import { CaptureKeySetting } from "@/features/capture/capture-key-setting";
 import { TagList } from "@/features/setup/tag-list";
 import { Page } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
@@ -25,6 +26,13 @@ export function SettingsPage() {
           <Line label="Theme">
             <Segmented label="Theme" value={settings.theme} onValueChange={(theme) => changeSettings({ theme })} options={themes} />
           </Line>
+        </Section>
+        <Section title="Quick capture">
+          <p className="max-w-150 text-muted-foreground">
+            These keys open a small window over any program, to write a note or a task. They work while Workbench is open, also when
+            it is minimised.
+          </p>
+          <CaptureKeySetting />
         </Section>
         <Section title="Tags">
           <TagList />
@@ -101,7 +109,7 @@ const count = (many: number, word: string) => `${many.toLocaleString()} ${word}$
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-3">
+    <section aria-label={title} className="grid gap-3">
       <h2 className="text-section">{title}</h2>
       {children}
     </section>

@@ -41,7 +41,7 @@ pub enum Theme {
     Light,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub theme: Theme,
@@ -51,4 +51,19 @@ pub struct Settings {
     pub closed: Vec<String>,
     /// The view each space, folder and list was last shown in, by its id.
     pub last_view: BTreeMap<String, String>,
+    /// Opens the capture window from any program, such as `Ctrl+Alt+KeyN`. Empty means no key.
+    pub capture_key: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: Theme::default(),
+            sidebar_collapsed: false,
+            progress_hidden: false,
+            closed: Vec::new(),
+            last_view: BTreeMap::new(),
+            capture_key: "Ctrl+Alt+KeyN".into(),
+        }
+    }
 }

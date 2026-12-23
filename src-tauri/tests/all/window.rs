@@ -64,6 +64,7 @@ fn settings_start_dark_and_are_remembered() {
     assert_eq!((first.theme, first.sidebar_collapsed, first.closed.len()), (Theme::Dark, false, 0));
 
     let changed = Settings {
+        capture_key: "Ctrl+Shift+Space".into(),
         theme: Theme::Light,
         sidebar_collapsed: true,
         progress_hidden: true,

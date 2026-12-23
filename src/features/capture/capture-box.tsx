@@ -31,8 +31,8 @@ type CaptureBoxProps = {
   workspace: Workspace;
   write: (action: Action) => Promise<{ id: string | null }>;
   onCaptured: (what: Captured) => void;
-  /** There is no list yet that a task could be in. */
-  onNoList: (title: string) => void;
+  /** There is no list yet that a task could be in. Without this it is said below the field. */
+  onNoList?: (title: string) => void;
   autoFocus?: boolean;
   className?: string;
   ref?: Ref<HTMLTextAreaElement>;
@@ -80,7 +80,11 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
 
   async function keep() {
     if (empty) return;
-    if (kind === "task" && !list) return onNoList(task.title);
+    if (kind === "task" && !list) {
+      if (onNoList) onNoList(task.title);
+      else setRefused("A task needs a list. Make one in Workbench, or keep this as a note.");
+      return;
+    }
     const action: Action =
       kind === "note" || !list
         ? { kind: "createMessage", body: reading.body }

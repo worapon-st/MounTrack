@@ -8,6 +8,7 @@ export interface Scenario {
   failLoad?: boolean;
   failWrite?: boolean;
   failSave?: boolean;
+  keyTaken?: boolean;
 }
 
 const day = (offset: number) => addDays(todayKey(), offset);
@@ -242,6 +243,7 @@ const scenarios: Record<string, Scenario> = {
   broken: { world: demo, failLoad: true },
   "refuse-create": { failWrite: true },
   "refuse-write": { world: demo, failWrite: true },
+  "key-taken": { world: demo, keyTaken: true },
   "refuse-save": { world: spaces("Personal"), failSave: true },
 };
 

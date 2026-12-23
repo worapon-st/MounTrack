@@ -270,6 +270,74 @@ async function aRunningTimerSurvivesARestart() {
   return `it showed ${shown}s after a restart, ${real.toFixed(1)}s after it began, and stayed stopped once stopped`;
 }
 
+/** Presses keys the way a keyboard does, for the whole computer. Answers with the moment it did. */
+function pressForReal(...codes) {
+  const script = `
+    Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);'
+    $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    foreach ($k in ${codes.join(",")}) { [W.K]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
+    foreach ($k in ${codes.toReversed().join(",")}) { [W.K]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
+    $at`;
+  const { stdout, stderr } = spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8" });
+  const at = Number(stdout.trim());
+  if (!at) throw new Error(`The keys could not be pressed. ${stderr}`);
+  return at;
+}
+const [CTRL, ALT, SHIFT, F10, F11] = [0x11, 0x12, 0x10, 0x79, 0x7a];
+
+/** The key works while the app is minimised, the note arrives, and a second program with the same key says so. */
+async function aKeyCapturesANoteFromAnotherProgram() {
+  const app = await launch("capture", { captureKey: "Ctrl+Alt+Shift+F11" });
+  const { page } = app;
+  const ask = (command, args = { label: "capture" }) => page.evaluate(([name, more]) => window.__TAURI_INTERNALS__.invoke(name, more), [command, args]);
+  const small = await app.captureWindow();
+  const field = small.getByRole("textbox", { name: "Write a note or a task" });
+  await expect(field).toBeAttached();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await ask("plugin:window|minimize", { label: "main" });
+
+  const capture = async (keys, text) => {
+    const pressed = pressForReal(...keys);
+    await expect.poll(() => ask("plugin:window|is_visible"), { intervals: [20], message: "the key opens the window" }).toBe(true);
+    await expect.poll(() => ask("plugin:window|is_focused"), { intervals: [20], message: "the window can be typed in" }).toBe(true);
+    await expect(field).toBeFocused();
+    const opened = Date.now() - pressed;
+    await small.keyboard.type(text);
+    if (keys.includes(F11)) await small.screenshot({ path: "shots/real-app-capture.png" });
+    await small.keyboard.press("Enter");
+    await expect.poll(() => ask("plugin:window|is_visible"), { intervals: [20], message: "the window goes away" }).toBe(false);
+    return { opened, all: Date.now() - pressed };
+  };
+  const first = await capture([CTRL, ALT, SHIFT, F11], "ความคิดจากโปรแกรมอื่น #idea");
+  await expect(page.locator("[data-note]")).toHaveText(/ความคิดจากโปรแกรมอื่น/);
+  expect(first.all, "a note from another program within 3 seconds").toBeLessThan(3000);
+
+  // Escape puts it away, and what was written waits.
+  pressForReal(CTRL, ALT, SHIFT, F11);
+  await expect.poll(() => ask("plugin:window|is_visible"), { intervals: [20] }).toBe(true);
+  await field.fill("half");
+  await small.keyboard.press("Escape");
+  await expect.poll(() => ask("plugin:window|is_visible"), { intervals: [20] }).toBe(false);
+  await expect(field).toHaveValue("half");
+  await field.fill("");
+
+  // Other keys, chosen in Settings.
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Change keys" }).click();
+  await page.keyboard.press("Control+Alt+Shift+F10");
+  await expect(page.getByText("F10", { exact: true })).toBeVisible();
+
+  const other = await launch("capture-other", { captureKey: "Ctrl+Alt+Shift+F10" });
+  await expect(other.page.getByRole("alert")).toContainText("Another program already uses Ctrl + Alt + Shift + F10");
+  await other.close();
+
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  const second = await capture([CTRL, ALT, SHIFT, F10], "With the new keys");
+  await expect(page.locator("[data-note]")).toHaveCount(2);
+  await app.close();
+  return `open after ${first.opened} and ${second.opened} ms, note kept after ${first.all} and ${second.all} ms, a taken key is explained`;
+}
+
 let failed = false;
 const scenarios = [
   dataSurvivesARestart,
@@ -279,18 +347,23 @@ const scenarios = [
   aDamagedDatabaseIsExplainedKeptAndRecovered,
   aLostDatabaseComesBackFromABackup,
 ];
-// Every window is a browser of its own, so more than three at once is too much for a small computer.
-await Promise.all(
-  [1, 2, 3].map(async () => {
-    for (let scenario = scenarios.shift(); scenario; scenario = scenarios.shift()) {
-      try {
-        console.log(`pass  ${scenario.name}: ${await scenario()}`);
-      } catch (error) {
-        failed = true;
-        console.log(`FAIL  ${scenario.name}\n${error.stack}`);
-      }
+// This one needs the keyboard of the whole computer and its windows in front, so it runs alone.
+const alone = [aKeyCapturesANoteFromAnotherProgram];
+const only = process.argv.find((argument) => argument.startsWith("--only="))?.slice(7);
+const chosen = (list) => list.filter((scenario) => !only || scenario.name.includes(only));
+const runAll = async (waiting) => {
+  for (let scenario = waiting.shift(); scenario; scenario = waiting.shift()) {
+    try {
+      console.log(`pass  ${scenario.name}: ${await scenario()}`);
+    } catch (error) {
+      failed = true;
+      console.log(`FAIL  ${scenario.name}\n${error.stack}`);
     }
-  }),
-);
+  }
+};
+// Every window is a browser of its own, so more than three at once is too much for a small computer.
+const together = chosen(scenarios);
+await Promise.all([1, 2, 3].map(() => runAll(together)));
+await runAll(chosen(alone));
 await cleanUp();
 process.exit(failed ? 1 : 0);

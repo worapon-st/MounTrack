@@ -5,9 +5,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use rusqlite::Connection;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::backup::{self, BackupStatus};
+use crate::capture;
 use crate::db;
 use crate::error::Result;
 use crate::export;
@@ -178,8 +179,13 @@ pub fn export_files(db: State<Db>, folder: PathBuf) -> Result<Exported> {
 }
 
 #[tauri::command(async)]
-pub fn write(db: State<Db>, action: Action) -> Result<Delta> {
-    db.with(|conn| service::apply(conn, Actor::Me, &action))
+pub fn write(window: WebviewWindow, db: State<Db>, action: Action) -> Result<Delta> {
+    let delta = db.with(|conn| service::apply(conn, Actor::Me, &action))?;
+    // The main window shows what was captured over another program.
+    if window.label() == capture::WINDOW {
+        let _ = window.emit_to("main", "captured", &delta);
+    }
+    Ok(delta)
 }
 
 #[tauri::command(async)]
@@ -220,4 +226,25 @@ pub fn load_settings(db: State<Db>) -> Result<Settings> {
 #[tauri::command(async)]
 pub fn save_settings(db: State<Db>, settings: Settings) -> Result<()> {
     db.with(|conn| workspace::save_settings(conn, &settings))
+}
+
+/// The first call turns the key on. What it answers is why the key does not work.
+#[tauri::command(async)]
+pub fn capture_key_problem(
+    app: AppHandle,
+    db: State<Db>,
+    key: State<capture::Key>,
+) -> Result<Option<String>> {
+    // Tests start many apps at once, and must not take the key from the one I use.
+    let test = std::env::var("WORKBENCH_CAPTURE_KEY").ok();
+    key.problem(&app, || match test {
+        Some(key) => Ok(key),
+        None => Ok(db.with(|conn| workspace::load_settings(conn))?.capture_key),
+    })
+}
+
+/// An empty key turns it off.
+#[tauri::command(async)]
+pub fn change_capture_key(app: AppHandle, key: State<capture::Key>, to: String) -> Result<()> {
+    key.change(&app, &to)
 }
