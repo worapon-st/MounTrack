@@ -1,5 +1,4 @@
-//! Backup and restore, against real files in a temporary folder.
-#![allow(clippy::unwrap_used)]
+//! Backup and restore.
 
 use std::fs;
 use std::path::Path;
@@ -8,14 +7,21 @@ use rusqlite::Connection;
 use workbench_lib::backup::{self, BackupReason};
 use workbench_lib::db;
 use workbench_lib::error::ErrorKind;
-use workbench_lib::service::{Actor, spaces};
+use workbench_lib::model::{Action, FieldType, FieldValue, ItemKind, StatusCategory, TaskEdit};
+use workbench_lib::service::{self, Actor};
+
+use crate::common::{App, item};
 
 fn names(dir: &Path) -> Vec<String> {
-    spaces::list(&db::open(dir).unwrap()).unwrap().into_iter().map(|space| space.name).collect()
+    service::structure(&db::open(dir).unwrap()).unwrap().spaces.into_iter().map(|space| space.name).collect()
 }
 
 fn add(dir: &Path, name: &str) {
-    spaces::create(&mut db::open(dir).unwrap(), Actor::Me, name).unwrap();
+    add_to(&mut db::open(dir).unwrap(), name);
+}
+
+fn add_to(conn: &mut Connection, name: &str) {
+    service::apply(conn, Actor::Me, &Action::CreateSpace { name: name.into() }).unwrap();
 }
 
 fn newest(dir: &Path) -> backup::Backup {
@@ -24,20 +30,35 @@ fn newest(dir: &Path) -> backup::Backup {
 
 #[test]
 fn a_backup_restores_into_a_clean_database() {
-    let (old, new) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-    for name in ["Personal", "งานบ้าน"] {
-        add(old.path(), name);
-    }
+    let mut old = App::new();
+    let (space, list) = old.one_list();
+    let folder = old.folder(&space, "งานบ้าน");
+    old.list(&space, Some(&folder), "Kitchen");
+    let field = old.field(item(ItemKind::Space, &space), "Cost", FieldType::Number, &[]);
+    let task = old.task_with(
+        &list,
+        "ปลูกต้นไม้",
+        vec![
+            TaskEdit::Category(StatusCategory::Active),
+            TaskEdit::Due(Some("2026-12-31".into())),
+            TaskEdit::AddTag("outside".into()),
+            TaskEdit::Field { id: field, value: Some(FieldValue::Number(12.5)) },
+        ],
+    );
+    old.subtask(&task, "Dig a hole");
+    old.act(Action::AddChecklistItem { task_id: task, text: "Buy a spade".into() });
     backup::make_now(old.path()).unwrap();
 
+    let new = tempfile::tempdir().unwrap();
     backup::restore(new.path(), Path::new(&newest(old.path()).path)).unwrap();
-    assert_eq!(names(new.path()), ["Personal", "งานบ้าน"]);
-    let dump = |dir: &Path| -> Vec<(String, String)> {
-        let conn = db::open(dir).unwrap();
-        let mut query = conn.prepare("SELECT id, after FROM activity ORDER BY id").unwrap();
+    let restored = App { conn: db::open(new.path()).unwrap(), dir: new };
+    assert_eq!(restored.structure(), old.structure());
+    assert_eq!(restored.tasks(), old.tasks());
+    let history = |app: &App| -> Vec<(String, String)> {
+        let mut query = app.conn.prepare("SELECT id, after FROM activity ORDER BY seq").unwrap();
         query.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
     };
-    assert_eq!(dump(new.path()), dump(old.path()), "the history comes along");
+    assert_eq!(history(&restored), history(&old), "the history comes along");
 }
 
 #[test]
@@ -46,10 +67,10 @@ fn restoring_replaces_what_is_there_and_keeps_a_copy_of_it() {
     add(dir.path(), "Before");
     // The copy is made while the app has the database open and changes in its log.
     let mut conn = db::open(dir.path()).unwrap();
-    spaces::create(&mut conn, Actor::Me, "In the log").unwrap();
+    add_to(&mut conn, "In the log");
     backup::make_now(dir.path()).unwrap();
     let wanted = newest(dir.path());
-    spaces::create(&mut conn, Actor::Me, "After").unwrap();
+    add_to(&mut conn, "After");
     drop(conn);
 
     backup::restore(dir.path(), Path::new(&wanted.path)).unwrap();

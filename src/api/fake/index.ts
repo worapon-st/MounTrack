@@ -1,0 +1,190 @@
+import type { Api } from "../contract";
+import type { Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settings, TabTarget } from "../types.gen";
+import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./act";
+import type { World } from "./build";
+import { scenarioNamed } from "./scenarios";
+
+interface Moment {
+  world: World;
+  trash: Deleted[];
+}
+interface Step {
+  before: Moment;
+  after: Moment;
+  label: Outcome["label"];
+}
+
+export function createFakeApi(name = "empty"): Api {
+  const scenario = scenarioNamed(name);
+  const { delay = 0, failWrite = false, failSave = false } = scenario;
+  let { failLoad = false } = scenario;
+  let world = scenario.start;
+  let trash: Deleted[] = [];
+  let past: Step[] = [];
+  let future: Step[] = [];
+  const history: (ChangeLine & { listId: string })[] = [];
+  const backups = fakeBackups(name);
+  let open: OpenTabs = { tabs: [], active: 0 };
+  let favourites: TabTarget[] = [];
+  let settings: Settings = { theme: "dark", sidebarCollapsed: false, closed: [], lastView: {} };
+
+  const answer = async <T>(value: () => T, fails = false): Promise<T> => {
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+    if (fails) refuse();
+    return structuredClone(value());
+  };
+
+  /** Moves to another world and says what is different. */
+  function become(next: World, id: string | null = null): Delta {
+    const before = new Map(world.tasks.map((task) => [task.id, task]));
+    const after = new Set(next.tasks.map((task) => task.id));
+    const tasks = next.tasks.filter((task) => before.get(task.id) !== task);
+    const removed = [...before.keys()].filter((task) => !after.has(task));
+    const structure = next.structure === world.structure ? null : next.structure;
+    world = next;
+    return { id, structure, tasks, removed, reload: false };
+  }
+
+  function note(outcome: Outcome) {
+    const { action, kind } = outcome.label;
+    if (kind !== "task") return;
+    for (const task of outcome.world.tasks) {
+      const old = world.tasks.find((candidate) => candidate.id === task.id);
+      if (old === task) continue;
+      const status = old && old.statusId !== task.statusId ? outcome.world.structure.statuses.find((s) => s.id === task.statusId) : null;
+      history.unshift({
+        id: `change-${history.length}`,
+        at: new Date().toISOString(),
+        byAi: false,
+        taskId: task.id,
+        title: task.title,
+        listId: task.listId,
+        action,
+        status: status ? { name: status.name, category: status.category } : null,
+      });
+    }
+  }
+
+  function restored(items: ItemRef[]): Outcome {
+    const chosen = trash.filter((entry) => items.some((item) => item.id === entry.item.id));
+    const [first] = chosen;
+    return {
+      id: null,
+      world: chosen.reduce((now, entry) => bringBack(now, entry.world), world),
+      label: { action: "restore", kind: first?.item.kind ?? "task", name: first?.name ?? "", count: chosen.length },
+    };
+  }
+
+  function step(from: Step[], to: Step[], side: "before" | "after") {
+    return answer(() => {
+      const last = from.pop();
+      if (!last) return null;
+      to.push(last);
+      trash = last[side].trash;
+      return { ...last.label, delta: become(last[side].world) };
+    }, failWrite);
+  }
+
+  return {
+    load: {
+      structure: () => answer(() => world.structure, failLoad),
+      tasks: () => answer(() => world.tasks, failLoad),
+      task: (id) => answer(() => world.details[id] ?? { description: "", checklist: [] }, failLoad),
+      changes: ({ id }) =>
+        answer(() => {
+          const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
+          return history.filter((line) => lists.has(line.listId)).slice(0, 10);
+        }),
+      trash: () => answer(() => trash.map(({ item, name, place, deletedAt }) => ({ item, name, place, deletedAt }))),
+    },
+    write: (action) =>
+      answer(() => {
+        if (action.kind === "emptyTrash") {
+          trash = [];
+          past = [];
+          return become(world);
+        }
+        const before = { world, trash };
+        const outcome = action.kind === "restore" ? restored(action.items) : act(world, action);
+        if (failWrite) refuse();
+        if (action.kind === "restore") trash = trash.filter(({ item }) => !action.items.some(({ id }) => id === item.id));
+        if (action.kind === "delete") {
+          const deletedAt = new Date().toISOString();
+          const entry = (item: ItemRef) => ({ item, name: nameOf(world, item), place: placeOf(world, item), deletedAt, world });
+          trash = [...action.items.map(entry), ...trash];
+        }
+        note(outcome);
+        if (action.kind !== "saveView") {
+          past.push({ before, after: { world: outcome.world, trash }, label: outcome.label });
+          future = [];
+        }
+        return become(outcome.world, outcome.id);
+      }),
+    undo: () => step(past, future, "before"),
+    redo: () => step(future, past, "after"),
+    tabs: {
+      load: () => answer(() => open, failLoad),
+      save: (next) => answer(() => void (open = structuredClone(next)), failSave),
+    },
+    favourites: {
+      load: () => answer(() => favourites, failLoad),
+      save: (next) => answer(() => void (favourites = structuredClone(next)), failSave),
+    },
+    settings: {
+      load: () => answer(() => settings, failLoad),
+      save: (next) => answer(() => void (settings = structuredClone(next)), failSave),
+    },
+    backups: {
+      status: () => answer(() => backups),
+      make: () =>
+        answer(() => {
+          backups.backups.unshift(fakeBackup(new Date(), "automatic"));
+          return backups;
+        }, failSave),
+      chooseFolder: () => answer(() => Object.assign(backups, { folder: "E:\\Backups", isDefaultFolder: false, problem: null })),
+      useDefaultFolder: () => answer(() => Object.assign(backups, { folder: HOME, isDefaultFolder: true, problem: null })),
+      chooseFile: () => answer(() => "E:\\Backups\\workbench.db"),
+      restore: () => answer(() => void (failLoad = false), failSave),
+    },
+    openUrl: () => answer(() => undefined),
+    window: {
+      show: () => answer(() => undefined),
+      minimize: () => answer(() => undefined),
+      toggleMaximize: () => answer(() => undefined),
+      close: () => answer(() => undefined),
+    },
+  };
+}
+
+/** The real one rejects with a plain object too. */
+function refuse(): never {
+   
+  throw { kind: "storage", message: "The database refused the change. The disk is full." };
+}
+
+const HOME = "C:\\Users\\me\\AppData\\Roaming\\app.workbench.desktop\\backups";
+
+function fakeBackup(at: Date, reason: Backup["reason"]): Backup {
+  return { path: `${HOME}\\workbench-${at.toISOString()}-${reason}.db`, madeAt: at.toISOString(), reason, bytes: 1_840_000 };
+}
+
+function fakeBackups(scenario: string): BackupStatus {
+  const at = (daysAgo: number, hour: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour);
+  };
+  return {
+    folder: HOME,
+    isDefaultFolder: true,
+    problem:
+      scenario === "stress"
+        ? "A backup could not be saved in E:\\Backups. The device is not ready. The copy was saved in the default folder instead."
+        : null,
+    backups: [
+      fakeBackup(at(0, 0), "automatic"),
+      fakeBackup(at(1, 8), "beforeUpdate"),
+      fakeBackup(at(1, 8), "automatic"),
+      fakeBackup(at(9, 21), "beforeRestore"),
+    ],
+  };
+}

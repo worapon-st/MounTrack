@@ -1,4 +1,4 @@
-//! Open tabs and settings. This is how the window looks, not my data, so it has
+//! Open tabs, favourites and settings. This is how the window looks, not my data, so it has
 //! no activity entry and `Ctrl+Z` never undoes it.
 
 use rusqlite::{Connection, params};
@@ -33,6 +33,28 @@ pub fn save_tabs(conn: &mut Connection, open: &OpenTabs) -> Result<()> {
         tx.execute(
             "INSERT INTO open_tab (position, kind, target_id, active) VALUES (?1, ?2, ?3, ?4)",
             params![position, kind, target_id, position == open.active],
+        )?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn load_favourites(conn: &Connection) -> Result<Vec<TabTarget>> {
+    let mut query = conn.prepare_cached("SELECT kind, target_id FROM favourite ORDER BY position")?;
+    let saved = query.query_map([], |row| Ok(target_from(&row.get::<_, String>(0)?, row.get(1)?)))?;
+    Ok(saved.collect::<rusqlite::Result<Vec<_>>>()?.into_iter().flatten().collect())
+}
+
+pub fn save_favourites(conn: &mut Connection, favourites: &[TabTarget]) -> Result<()> {
+    let tx = conn.transaction()?;
+    tx.execute("DELETE FROM favourite", [])?;
+    for (position, target) in (0_u32..).zip(favourites) {
+        let (kind, Some(id)) = target_to(target) else {
+            return Err(AppError::invalid("Only spaces, folders, lists and tasks can be favourites."));
+        };
+        tx.execute(
+            "INSERT INTO favourite (position, kind, target_id) VALUES (?1, ?2, ?3)",
+            params![position, kind, id],
         )?;
     }
     tx.commit()?;
@@ -74,6 +96,9 @@ fn target_to(target: &TabTarget) -> (&'static str, Option<&str>) {
         TabTarget::Settings => ("settings", None),
         TabTarget::Components => ("components", None),
         TabTarget::Space { id } => ("space", Some(id)),
+        TabTarget::Folder { id } => ("folder", Some(id)),
+        TabTarget::List { id } => ("list", Some(id)),
+        TabTarget::Task { id } => ("task", Some(id)),
     }
 }
 
@@ -88,6 +113,9 @@ fn target_from(kind: &str, id: Option<String>) -> Option<TabTarget> {
         ("settings", _) => TabTarget::Settings,
         ("components", _) => TabTarget::Components,
         ("space", Some(id)) => TabTarget::Space { id },
+        ("folder", Some(id)) => TabTarget::Folder { id },
+        ("list", Some(id)) => TabTarget::List { id },
+        ("task", Some(id)) => TabTarget::Task { id },
         _ => return None,
     })
 }

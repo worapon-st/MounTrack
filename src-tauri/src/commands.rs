@@ -10,8 +10,11 @@ use tauri::{AppHandle, Manager, State};
 use crate::backup::{self, BackupStatus};
 use crate::db;
 use crate::error::Result;
-use crate::model::{OpenTabs, Settings, Space};
-use crate::service::{Actor, spaces, workspace};
+use crate::model::{
+    Action, ChangeLine, Delta, ItemRef, OpenTabs, Reverted, Settings, Structure, TabTarget, Task, TaskDetail,
+    TrashItem,
+};
+use crate::service::{self, Actor, workspace};
 
 /// Opens the database on first use. While it cannot be opened, every call tries
 /// again, so the window still starts, says what is wrong and can recover.
@@ -101,13 +104,53 @@ pub fn restore_backup(db: State<Db>, path: PathBuf) -> Result<()> {
 }
 
 #[tauri::command(async)]
-pub fn list_spaces(db: State<Db>) -> Result<Vec<Space>> {
-    db.with(|conn| spaces::list(conn))
+pub fn load_structure(db: State<Db>) -> Result<Structure> {
+    db.with(|conn| service::structure(conn))
 }
 
 #[tauri::command(async)]
-pub fn create_space(db: State<Db>, name: String) -> Result<Space> {
-    db.with(|conn| spaces::create(conn, Actor::Me, &name))
+pub fn load_tasks(db: State<Db>) -> Result<Vec<Task>> {
+    db.with(|conn| service::tasks(conn, None))
+}
+
+#[tauri::command(async)]
+pub fn load_task_detail(db: State<Db>, id: String) -> Result<TaskDetail> {
+    db.with(|conn| service::task_detail(conn, &id))
+}
+
+#[tauri::command(async)]
+pub fn load_changes(db: State<Db>, item: ItemRef) -> Result<Vec<ChangeLine>> {
+    db.with(|conn| service::changes(conn, &item))
+}
+
+#[tauri::command(async)]
+pub fn load_trash(db: State<Db>) -> Result<Vec<TrashItem>> {
+    db.with(|conn| service::trash(conn))
+}
+
+#[tauri::command(async)]
+pub fn write(db: State<Db>, action: Action) -> Result<Delta> {
+    db.with(|conn| service::apply(conn, Actor::Me, &action))
+}
+
+#[tauri::command(async)]
+pub fn undo(db: State<Db>) -> Result<Option<Reverted>> {
+    db.with(service::undo)
+}
+
+#[tauri::command(async)]
+pub fn redo(db: State<Db>) -> Result<Option<Reverted>> {
+    db.with(service::redo)
+}
+
+#[tauri::command(async)]
+pub fn load_favourites(db: State<Db>) -> Result<Vec<TabTarget>> {
+    db.with(|conn| workspace::load_favourites(conn))
+}
+
+#[tauri::command(async)]
+pub fn save_favourites(db: State<Db>, favourites: Vec<TabTarget>) -> Result<()> {
+    db.with(|conn| workspace::save_favourites(conn, &favourites))
 }
 
 #[tauri::command(async)]

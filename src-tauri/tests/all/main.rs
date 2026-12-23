@@ -1,0 +1,15 @@
+//! What the service promises, against real database files in a temporary folder.
+//! One program for all of them, because linking is the slow part.
+#![allow(clippy::unwrap_used)]
+
+mod backup;
+mod common;
+mod fields;
+mod places;
+mod random;
+mod statuses;
+mod tasks;
+mod trash;
+mod undo;
+mod update;
+mod window;

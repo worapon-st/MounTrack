@@ -1,0 +1,160 @@
+import { addDays, todayKey } from "@/lib/calendar";
+import type { Priority, ViewConfig } from "../types.gen";
+import { builder, emptyWorld, nextId, nextKey, type World } from "./build";
+
+export interface Scenario {
+  world?: (world: World) => void;
+  delay?: number;
+  failLoad?: boolean;
+  failWrite?: boolean;
+  failSave?: boolean;
+}
+
+const day = (offset: number) => addDays(todayKey(), offset);
+
+/** The project in reference/mockups, so the pictures can be compared. */
+function demo(world: World) {
+  const make = builder(world);
+  const personal = make.space("Personal");
+  const side = make.folder(personal, "Side projects");
+  const [database, ux, docs] = ["database", "ux", "docs"].map(make.tag) as [string, string, string];
+  const list = make.list(personal, side, "ProjTracker", {
+    summary: "A local-first workspace for tasks, docs and notes, for one person.",
+    description:
+      "Everything stays on this computer. Tasks come first, then docs and links, then calendar and time, then the agent.\n\nA phase is finished when I have used it for real work and its checks pass.",
+    status: "active",
+    priority: "high",
+    startDate: day(-8),
+    dueDate: day(12),
+    tags: [database],
+  });
+  const bench = make.list(personal, side, "Electronics bench");
+  const reading = make.list(personal, null, "Reading list");
+  const home = make.space("Home");
+  const chores = make.list(home, null, "Chores");
+  const effort = make.field(personal, "Effort", "select", ["Small", "Medium", "Large"]);
+  make.field(personal, "Source", "url");
+
+  make.task(list, "Design the command palette", 0, {
+    priority: "high",
+    dueDate: day(3),
+    tags: [ux],
+    fields: { [effort.id]: [effort.options[1]?.id ?? ""] },
+  });
+  make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", dueDate: day(6), tags: [docs] });
+  make.task(list, "Export docs to Markdown", 0, { priority: "low", dueDate: day(9) });
+  const migrations = make.task(list, "Write SQLite migrations", 1, {
+    priority: "urgent",
+    dueDate: day(0),
+    estimateMinutes: 240,
+    tags: [database],
+    fields: { [effort.id]: [effort.options[2]?.id ?? ""] },
+    description: "Follow the tables in Data model. Never edit a migration that is already committed.",
+  });
+  for (const [title, status] of [["Spaces, folders and lists", 3], ["Tasks and statuses", 3], ["Custom field values", 0], ["Activity log", 0]] as const) {
+    make.task(list, title, status, { parentId: migrations.id });
+  }
+  make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), tags: [ux] });
+  make.task(list, "Choose the doc editor", 2, { priority: "normal", dueDate: day(-4) });
+  make.task(list, "Set up the Tauri project", 3, { priority: "high" });
+  make.task(list, "Write the product spec", 3, { priority: "normal" });
+
+  const solder = make.task(bench, "Solder the bench power supply", 1, { priority: "normal", dueDate: day(1) });
+  make.step(solder, "Order the regulator", true);
+  make.step(solder, "Check the polarity", false);
+  make.task(reading, "The Design of Everyday Things");
+  make.task(chores, "Water the plants", 0, { dueDate: day(2), dueTime: "18:00" });
+  world.structure.resources.push({
+    id: "resource-1",
+    item: { kind: "list", id: list.id },
+    name: "Tauri guide",
+    url: "https://v2.tauri.app",
+    sortKey: "a0",
+  });
+}
+
+/** The same project with a sorted board, and a list whose filter hides all of it. */
+function views(world: World) {
+  demo(world);
+  const [sorted, filtered] = world.structure.lists;
+  const save = (id: string, config: Partial<ViewConfig>) =>
+    world.structure.views.push({
+      id: nextId("view"),
+      scope: { kind: "list", id },
+      layout: "board",
+      name: null,
+      config: { filters: [], sort: null, group: "status", show: ["priority", "due"], ...config },
+      sortKey: nextKey(),
+    });
+  save(sorted?.id ?? "", { sort: { by: "due", descending: false } });
+  save(filtered?.id ?? "", { filters: [{ by: "priority", test: "is", values: ["urgent"] }] });
+}
+
+const LONG = "Everything about moving the old workshop into the new building, including the electrics, the benches and who has which key";
+const THAI = "เขียนคู่มือการสำรองข้อมูลและกู้คืนน้ำหนักที่เปลี่ยนไป";
+
+/** Long and Thai names, a list with many tasks, and every field filled in. */
+function stress(world: World) {
+  const make = builder(world);
+  const first = make.space(LONG);
+  make.space(THAI);
+  for (let i = 3; i <= 40; i++) make.space(`Space ${i}`);
+  const folder = make.folder(first, THAI);
+  const list = make.list(first, folder, LONG, { summary: `${LONG}. ${THAI}`, description: `${LONG}\n\n${THAI}`, status: "active" });
+  const many = make.list(first, null, "Many tasks");
+  for (let i = 1; i <= 30; i++) make.list(first, i % 2 ? folder : null, `List ${i}`);
+  const tags = [make.tag("a-very-long-tag-name-that-does-not-want-to-end"), make.tag("สวนหลังบ้าน"), ...["ux", "docs", "home"].map(make.tag)];
+  const kinds = make.field(first, "Kind of work, with a long name", "multiSelect", ["Electrics", THAI, "Benches", "Keys"]);
+  const cost = make.field(first, "Cost", "number");
+  const checked = make.field(first, "Checked", "checkbox");
+  const link = make.field(first, "Link", "url");
+  const priorities: Priority[] = ["urgent", "high", "normal", "low", "none"];
+  for (const [target, count] of [[list, 40], [many, 600]] as const) {
+    for (let i = 0; i < count; i++) {
+      const task = make.task(target, i % 7 === 0 ? LONG : i % 5 === 0 ? THAI : `Task ${i + 1}`, i % 4, {
+        priority: priorities[i % 5] ?? "none",
+        startDate: i % 3 === 0 ? day(-3) : null,
+        dueDate: i % 4 === 3 ? null : day((i % 30) - 6),
+        dueTime: i % 8 === 0 ? "17:30" : null,
+        estimateMinutes: i % 6 === 0 ? 95 : null,
+        tags: i % 7 === 0 ? tags : i % 2 ? tags.slice(2, 3) : [],
+        fields: {
+          ...(i % 3 === 0 && { [kinds.id]: kinds.options.slice(0, 1 + (i % 4)).map((option) => option.id) }),
+          ...(i % 2 === 0 && { [cost.id]: i * 1250.5 }),
+          ...(i % 4 === 0 && { [checked.id]: true }),
+          ...(i % 9 === 0 && { [link.id]: "https://example.com/a/very/long/address/that/goes/on?and=on" }),
+        },
+        description: `${LONG}\n\n${THAI}`,
+      });
+      if (i % 7 === 0) {
+        for (let n = 1; n <= 12; n++) make.task(target, n % 3 ? `Subtask ${n}` : LONG, n % 4, { parentId: task.id });
+        for (let n = 1; n <= 9; n++) make.step(task, n % 4 ? `Step ${n}` : THAI, n % 2 === 0);
+      }
+    }
+  }
+}
+
+function spaces(...names: string[]) {
+  return (world: World) => names.forEach((name) => builder(world).space(name));
+}
+
+/** Starting data for UI tests, chosen with `?scenario=` in the address. */
+const scenarios: Record<string, Scenario> = {
+  empty: {},
+  space: { world: spaces("Personal") },
+  demo: { world: demo },
+  views: { world: views },
+  stress: { world: stress },
+  slow: { world: demo, delay: 900 },
+  broken: { world: demo, failLoad: true },
+  "refuse-create": { failWrite: true },
+  "refuse-write": { world: demo, failWrite: true },
+  "refuse-save": { world: spaces("Personal"), failSave: true },
+};
+
+export function scenarioNamed(name: string): Scenario & { start: World } {
+  const scenario = scenarios[name] ?? {};
+  const start = structuredClone(emptyWorld);
+  scenario.world?.(start);
+  return { ...scenario, start };
+}

@@ -1,17 +1,9 @@
-//! Types shared with the UI. `npm run types` writes them to `src/api/types.gen.ts`.
+//! How the window looks. It is remembered, but it is not my data: no history, no undo.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
-
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct Space {
-    pub id: String,
-    pub name: String,
-    pub sort_key: String,
-    pub created_at: String,
-    pub updated_at: String,
-}
 
 /// What a tab shows.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -26,6 +18,9 @@ pub enum TabTarget {
     Settings,
     Components,
     Space { id: String },
+    Folder { id: String },
+    List { id: String },
+    Task { id: String },
 }
 
 /// `active` is a position in `tabs`. Both are empty and zero before the first save.
@@ -48,4 +43,8 @@ pub enum Theme {
 pub struct Settings {
     pub theme: Theme,
     pub sidebar_collapsed: bool,
+    /// Spaces and folders that are closed in the sidebar.
+    pub closed: Vec<String>,
+    /// The view each space, folder and list was last shown in, by its id.
+    pub last_view: BTreeMap<String, String>,
 }

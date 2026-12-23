@@ -1,16 +1,46 @@
 use std::path::Path;
 
-use rusqlite::{Connection, ErrorCode};
-use rusqlite_migration::{Error as MigrationError, M, MigrationDefinitionError, Migrations};
+use rusqlite::{Connection, ErrorCode, Transaction, params};
+use rusqlite_migration::{
+    Error as MigrationError, HookError, HookResult, M, MigrationDefinitionError, Migrations,
+};
+use uuid::Uuid;
 
 use crate::backup::{self, BackupReason};
 use crate::error::{AppError, Result};
+use crate::sort_key;
 
 pub const FILE_NAME: &str = "workbench.db";
 
 /// Numbered and append-only. Never edit one that has been committed.
 fn steps() -> Vec<M<'static>> {
-    vec![M::up(include_str!("../migrations/001_foundation.sql"))]
+    vec![
+        M::up(include_str!("../migrations/001_foundation.sql")),
+        M::up_with_hook(include_str!("../migrations/002_tasks.sql"), first_statuses),
+    ]
+}
+
+/// Part of migration 002: a space made before there were statuses gets the first set.
+fn first_statuses(tx: &Transaction) -> HookResult {
+    let spaces: Vec<String> = tx
+        .prepare("SELECT id FROM space")?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut key = None;
+    for space in spaces {
+        for (name, category) in
+            [("To do", "notStarted"), ("In progress", "active"), ("Review", "active"), ("Done", "done")]
+        {
+            let next = sort_key::between(key.as_deref(), None).map_err(|e| HookError::Hook(e.message))?;
+            tx.execute(
+                "INSERT INTO status (id, space_id, name, category, sort_key, created_at, updated_at)
+                 SELECT ?1, ?2, ?3, ?4, ?5, created_at, created_at FROM space WHERE id = ?2",
+                params![Uuid::now_v7().to_string(), space, name, category, next],
+            )?;
+            key = Some(next);
+        }
+    }
+    Ok(())
 }
 
 pub fn latest_version() -> u32 {
@@ -42,6 +72,8 @@ fn open_with(dir: &Path, steps: Vec<M>) -> Result<Connection> {
 
     std::fs::create_dir_all(dir).map_err(|e| explain(format!("The folder is not available: {e}.")))?;
     let mut conn = Connection::open(&path).map_err(explain_sqlite)?;
+    // The service has more statements than the default 16. Keeping them prepared makes edits faster.
+    conn.set_prepared_statement_cache_capacity(200);
     conn.execute_batch(
         "PRAGMA busy_timeout = 5000;
          PRAGMA journal_mode = WAL;

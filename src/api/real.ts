@@ -1,16 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Api } from "./contract";
 
 export const realApi: Api = {
-  spaces: {
-    list: () => invoke("list_spaces"),
-    create: (name) => invoke("create_space", { name }),
+  load: {
+    structure: () => invoke("load_structure"),
+    tasks: () => invoke("load_tasks"),
+    task: (id) => invoke("load_task_detail", { id }),
+    changes: (item) => invoke("load_changes", { item }),
+    trash: () => invoke("load_trash"),
   },
+  write: (action) => invoke("write", { action }),
+  undo: () => invoke("undo"),
+  redo: () => invoke("redo"),
   tabs: {
     load: () => invoke("load_tabs"),
     save: (open) => invoke("save_tabs", { open }),
+  },
+  favourites: {
+    load: () => invoke("load_favourites"),
+    save: (favourites) => invoke("save_favourites", { favourites }),
   },
   settings: {
     load: () => invoke("load_settings"),
@@ -27,6 +38,7 @@ export const realApi: Api = {
     chooseFile: () => open({ title: "Choose a backup", filters: [{ name: "Workbench backup", extensions: ["db"] }] }),
     restore: (path) => invoke("restore_backup", { path }),
   },
+  openUrl: (url) => openUrl(url),
   window: {
     show: () => getCurrentWindow().show(),
     minimize: () => getCurrentWindow().minimize(),

@@ -18,12 +18,146 @@ problem: string | null,
  */
 backups: Array<Backup>, };
 
-export type Space = { id: string, name: string, sortKey: string, createdAt: string, updatedAt: string, };
+export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view";
 
-export type TabTarget = { "kind": "today" } | { "kind": "projects" } | { "kind": "docs" } | { "kind": "graph" } | { "kind": "chat" } | { "kind": "trash" } | { "kind": "settings" } | { "kind": "components" } | { "kind": "space", id: string, };
+export type ItemRef = { kind: ItemKind, id: string, };
+
+export type StatusCategory = "notStarted" | "active" | "done" | "cancelled";
+
+export type Priority = "urgent" | "high" | "normal" | "low" | "none";
+
+export type FieldType = "text" | "number" | "select" | "multiSelect" | "date" | "checkbox" | "url";
+
+export type FieldValue = boolean | number | string | Array<string>;
+
+export type Space = { id: string, name: string, sortKey: string, createdAt: string, };
+
+export type Project = { summary: string, description: string, status: StatusCategory | null, priority: Priority, startDate: string | null, dueDate: string | null, 
+/**
+ * Tag ids.
+ */
+tags: Array<string>, };
+
+export type Folder = { id: string, spaceId: string, name: string, sortKey: string, project: Project, };
+
+export type List = { id: string, spaceId: string, folderId: string | null, name: string, sortKey: string, project: Project, };
+
+export type Status = { id: string, spaceId: string, listId: string | null, name: string, category: StatusCategory, sortKey: string, };
+
+export type Tag = { id: string, name: string, };
+
+export type FieldOption = { id: string, name: string, sortKey: string, };
+
+export type Field = { id: string, spaceId: string, listId: string | null, name: string, type: FieldType, options: Array<FieldOption>, sortKey: string, };
+
+export type Resource = { id: string, item: ItemRef, name: string, url: string, sortKey: string, };
+
+export type Layout = "list" | "board";
+
+export type FilterTest = "is" | "isNot" | "contains" | "before" | "after" | "less" | "greater" | "empty" | "notEmpty";
+
+export type Filter = { by: string, test: FilterTest, values: Array<string>, };
+
+export type Sort = { by: string, descending: boolean, };
+
+export type ViewConfig = { filters: Array<Filter>, sort: Sort | null, group: string | null, 
+/**
+ * The properties shown on every row or card.
+ */
+show: Array<string>, };
+
+export type SavedView = { id: string, scope: ItemRef, layout: Layout, name: string | null, config: ViewConfig, sortKey: string, };
+
+export type Structure = { spaces: Array<Space>, folders: Array<Folder>, lists: Array<List>, statuses: Array<Status>, tags: Array<Tag>, fields: Array<Field>, resources: Array<Resource>, views: Array<SavedView>, };
+
+export type Task = { id: string, listId: string, parentId: string | null, title: string, statusId: string, priority: Priority, 
+/**
+ * `YYYY-MM-DD`, never converted between time zones.
+ */
+startDate: string | null, dueDate: string | null, 
+/**
+ * `HH:MM` on my own clock.
+ */
+dueTime: string | null, estimateMinutes: number | null, sortKey: string, createdAt: string, updatedAt: string, 
+/**
+ * Tag ids.
+ */
+tags: Array<string>, 
+/**
+ * Custom field values by field id.
+ */
+fields: { [key in string]: FieldValue }, checklistDone: number, checklistTotal: number, };
+
+export type ChecklistItem = { id: string, text: string, done: boolean, sortKey: string, };
+
+export type TaskDetail = { description: string, checklist: Array<ChecklistItem>, };
+
+export type TrashItem = { item: ItemRef, name: string, 
+/**
+ * Where it was, for example `Personal / Side projects`.
+ */
+place: string, deletedAt: string, };
+
+export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "estimate", "to": number | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
+
+export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
+
+export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
+
+export type Delta = { 
+/**
+ * The item that was made, if any.
+ */
+id: string | null, 
+/**
+ * Present when anything other than a task changed.
+ */
+structure: Structure | null, 
+/**
+ * New and changed tasks.
+ */
+tasks: Array<Task>, 
+/**
+ * Tasks that are no longer shown.
+ */
+removed: Array<string>, 
+/**
+ * A whole space, folder or list left or came back, so load the tasks again.
+ */
+reload: boolean, };
+
+export type LogAction = "create" | "update" | "delete" | "restore" | "purge";
+
+export type Reverted = { 
+/**
+ * What the original change did.
+ */
+action: LogAction, kind: ItemKind, name: string, count: number, delta: Delta, };
+
+export type NewStatus = { name: string, category: StatusCategory, };
+
+export type ChangeLine = { 
+/**
+ * One of its own for every line, also when one change made several.
+ */
+id: string, at: string, byAi: boolean, taskId: string, title: string, action: LogAction, 
+/**
+ * The status it moved to, when that is what changed.
+ */
+status: NewStatus | null, };
+
+export type TabTarget = { "kind": "today" } | { "kind": "projects" } | { "kind": "docs" } | { "kind": "graph" } | { "kind": "chat" } | { "kind": "trash" } | { "kind": "settings" } | { "kind": "components" } | { "kind": "space", id: string, } | { "kind": "folder", id: string, } | { "kind": "list", id: string, } | { "kind": "task", id: string, };
 
 export type OpenTabs = { tabs: Array<TabTarget>, active: number, };
 
 export type Theme = "dark" | "light";
 
-export type Settings = { theme: Theme, sidebarCollapsed: boolean, };
+export type Settings = { theme: Theme, sidebarCollapsed: boolean, 
+/**
+ * Spaces and folders that are closed in the sidebar.
+ */
+closed: Array<string>, 
+/**
+ * The view each space, folder and list was last shown in, by its id.
+ */
+lastView: { [key in string]: string }, };

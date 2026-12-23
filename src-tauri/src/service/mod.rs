@@ -2,66 +2,117 @@
 //! come through here, so validation, the transaction and the activity entry
 //! cannot be skipped.
 
-pub mod spaces;
+mod change;
+mod check;
+mod fields;
+mod order;
+mod places;
+mod read;
+mod statuses;
+mod tags;
+mod tasks;
+mod trash;
+mod undo;
+mod views;
 pub mod workspace;
 
-use rusqlite::{Connection, Transaction, TransactionBehavior, params};
-use serde::Serialize;
-use uuid::Uuid;
+use rusqlite::Connection;
 
-use crate::error::Result;
+pub use change::Actor;
+use change::{Change, gone, row, write};
+pub use read::{changes, structure, task_detail, tasks};
+pub use trash::list as trash;
+pub use undo::{redo, undo};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Actor {
-    Me,
-    Ai,
+use crate::error::{AppError, Result};
+use crate::model::{Action, Delta, ItemKind, ItemRef};
+
+/// Does one thing to my data, completely or not at all.
+pub fn apply(conn: &mut Connection, actor: Actor, action: &Action) -> Result<Delta> {
+    write(conn, actor, |change| run(change, action))
 }
 
-impl Actor {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Me => "me",
-            Self::Ai => "ai",
+fn run(change: &Change, action: &Action) -> Result<Option<String>> {
+    match action {
+        Action::CreateSpace { name } => return places::create_space(change, name).map(Some),
+        Action::CreateFolder { space_id, name } => {
+            return places::create_folder(change, space_id, name).map(Some);
         }
+        Action::CreateList { space_id, folder_id, name } => {
+            return places::create_list(change, space_id, folder_id.as_deref(), name).map(Some);
+        }
+        Action::AddResource { item, name, url } => {
+            return places::add_resource(change, item, name, url).map(Some);
+        }
+        Action::CreateTask { list_id, parent_id, title, edits } => {
+            return tasks::create(change, list_id, parent_id.as_deref(), title, edits).map(Some);
+        }
+        Action::AddChecklistItem { task_id, text } => {
+            return tasks::add_step(change, task_id, text).map(Some);
+        }
+        Action::CreateStatus { owner, name, category } => {
+            return statuses::create(change, owner, name, *category).map(Some);
+        }
+        Action::CreateField { owner, name, field_type, options } => {
+            return fields::create(change, owner, name, *field_type, options).map(Some);
+        }
+        Action::CreateFieldOption { field_id, name } => {
+            return fields::create_option(change, field_id, name).map(Some);
+        }
+        Action::CreateView { scope, layout, name, config } => {
+            return views::create(change, scope, *layout, name, config).map(Some);
+        }
+
+        Action::Rename { item, name } => rename(change, item, name)?,
+        Action::Place { item, after } => order::place(change, item.kind, &item.id, after.as_deref())?,
+        Action::MoveList { id, space_id, folder_id } => {
+            places::move_list(change, id, space_id, folder_id.as_deref())?;
+        }
+        Action::EditProject { item, edits } => places::edit(change, item, edits)?,
+        Action::EditTasks { ids, edits } => tasks::edit(change, ids, edits)?,
+        Action::EditChecklistItem { id, text, done } => tasks::edit_step(change, id, text, *done)?,
+        Action::SetStatusCategory { id, category } => statuses::set_category(change, id, *category)?,
+        Action::DeleteStatus { id, replacement } => statuses::delete(change, id, replacement)?,
+        Action::SetOwnStatuses { list_id, own } => statuses::set_own(change, list_id, *own)?,
+        Action::SaveView { id, scope, layout, config } => {
+            views::save(change, id.as_deref(), scope, *layout, config)?;
+        }
+        Action::Delete { items } => trash::delete(change, items)?,
+        Action::Restore { items } => trash::restore(change, items)?,
+        Action::EmptyTrash => trash::empty(change)?,
     }
+    Ok(None)
 }
 
-/// One user action. Everything written through it is saved together or not at all.
-pub struct Change<'a> {
-    tx: &'a Transaction<'a>,
-    id: String,
-    actor: Actor,
-    at: String,
+fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
+    let what = match item.kind {
+        ItemKind::Space => "space",
+        ItemKind::Folder => "folder",
+        ItemKind::List => "list",
+        ItemKind::Status => "status",
+        ItemKind::Field => "field",
+        ItemKind::FieldOption => "option",
+        ItemKind::Resource => "link",
+        ItemKind::View => "view",
+        ItemKind::Tag => return tags::rename(change, &item.id, name),
+        ItemKind::Task | ItemKind::ChecklistItem => {
+            return Err(AppError::invalid("That has a title, not a name."));
+        }
+    };
+    change.update(item.kind, &item.id, row! { "name": check::name(name, what)? })
 }
 
-/// Runs `work` in one transaction. An error rolls everything back.
-fn write<T>(conn: &mut Connection, actor: Actor, work: impl FnOnce(&Change) -> Result<T>) -> Result<T> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let at = tx.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now')", [], |row| row.get(0))?;
-    let result = work(&Change { tx: &tx, id: new_id(), actor, at })?;
-    tx.commit()?;
-    Ok(result)
-}
-
-impl Change<'_> {
-    fn record_create<T: Serialize>(&self, entity: &str, id: &str, after: &T) -> Result<()> {
-        self.tx.execute(
-            "INSERT INTO activity (id, change_id, actor, entity, entity_id, action, after, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'create', ?6, ?7)",
-            params![
-                new_id(),
-                self.id,
-                self.actor.as_str(),
-                entity,
-                id,
-                serde_json::to_string(after)?,
-                self.at
-            ],
-        )?;
-        Ok(())
+/// The space an item that belongs to a space or a list is in, and the list if any.
+fn owner_columns(change: &Change, owner: &ItemRef) -> Result<(String, Option<String>)> {
+    match owner.kind {
+        ItemKind::Space => {
+            change.text(ItemKind::Space, &owner.id, "id")?;
+            Ok((owner.id.clone(), None))
+        }
+        ItemKind::List => {
+            let space = change.text(ItemKind::List, &owner.id, "space_id")?.ok_or_else(gone)?;
+            Ok((space, Some(owner.id.clone())))
+        }
+        _ => Err(AppError::invalid("Only a space or a list can have this.")),
     }
-}
-
-fn new_id() -> String {
-    Uuid::now_v7().to_string()
 }
