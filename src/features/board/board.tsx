@@ -1,9 +1,10 @@
-import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Announcements, type CollisionDetection } from "@dnd-kit/core";
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type CollisionDetection } from "@dnd-kit/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/ui/menu";
 import { listsIn } from "@/features/data/workspace";
 import { useShell } from "@/features/shell/shell-context";
+import { announceDrags } from "@/features/tasks/announce-drags";
 import { moveTo } from "@/features/tasks/move";
 import { taskMenu } from "@/features/tasks/task-menu";
 import type { TasksProps } from "@/features/tasks/view-props";
@@ -64,7 +65,7 @@ export function Board({ scope, groups, config, view, sorted }: TasksProps) {
     <DndContext
       sensors={sensors}
       collisionDetection={underPointer}
-      accessibility={{ announcements: announce(shell.workspace.task), screenReaderInstructions: { draggable: "Hold Ctrl and press an arrow key to move a task." } }}
+      accessibility={announceDrags(workspace.task, "Hold Ctrl and press an arrow key to move a task.")}
       onDragStart={({ active, activatorEvent }) => start(String(active.id), activatorEvent)}
       onDragEnd={drop}
       onDragCancel={stop}
@@ -140,13 +141,3 @@ const underPointer: CollisionDetection = ({ pointerCoordinates, droppableContain
   const container = droppableContainers.find((droppable) => droppable.id === id);
   return container ? [{ id: container.id }] : [];
 };
-
-function announce(tasks: ReadonlyMap<string, { title: string }>): Announcements {
-  const title = (id: string | number) => tasks.get(String(id))?.title ?? "The task";
-  return {
-    onDragStart: ({ active }) => `Picked up ${title(active.id)}.`,
-    onDragOver: () => undefined,
-    onDragEnd: ({ active }) => `Dropped ${title(active.id)}.`,
-    onDragCancel: ({ active }) => `${title(active.id)} went back to its place.`,
-  };
-}

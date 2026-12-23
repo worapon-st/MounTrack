@@ -3,7 +3,12 @@ import type { TimeEntry } from "@/api";
 import { formatClock, formatSpent, secondsOf, stretches, sumBy, total } from "./totals";
 
 const local = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
-const entry = (taskId: string, startedAt: string, endedAt: string | null): TimeEntry => ({ id: `${taskId}${startedAt}`, taskId, startedAt, endedAt });
+const entry = (taskId: string, startedAt: string, endedAt: string | null): TimeEntry => ({
+  id: `${taskId}${startedAt}`,
+  taskId,
+  startedAt,
+  endedAt,
+});
 
 describe("stretches", () => {
   it("cuts work past midnight on my own clock", () => {
@@ -24,9 +29,23 @@ describe("stretches", () => {
   });
 
   it("adds up by day and by task", () => {
-    const all = stretches([entry("a", local(21, 9), local(21, 10)), entry("b", local(21, 10), local(21, 12)), entry("a", local(22, 9), local(22, 10))]);
-    expect(sumBy(all, (stretch) => stretch.day)).toEqual(new Map([["2026-12-21", 3 * 3600], ["2026-12-22", 3600]]));
-    expect(sumBy(all, (stretch) => stretch.taskId)).toEqual(new Map([["a", 2 * 3600], ["b", 2 * 3600]]));
+    const all = stretches([
+      entry("a", local(21, 9), local(21, 10)),
+      entry("b", local(21, 10), local(21, 12)),
+      entry("a", local(22, 9), local(22, 10)),
+    ]);
+    expect(sumBy(all, (stretch) => stretch.day)).toEqual(
+      new Map([
+        ["2026-12-21", 3 * 3600],
+        ["2026-12-22", 3600],
+      ]),
+    );
+    expect(sumBy(all, (stretch) => stretch.taskId)).toEqual(
+      new Map([
+        ["a", 2 * 3600],
+        ["b", 2 * 3600],
+      ]),
+    );
   });
 });
 

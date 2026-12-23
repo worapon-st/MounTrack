@@ -11,6 +11,10 @@ export interface ViewKeys {
   step?: (by: 1 | -1, extend: boolean) => void;
   /** To the column on the side. */
   side?: (by: 1 | -1) => void;
+  /** To what is earlier or later than on screen. */
+  page?: (by: 1 | -1) => void;
+  /** Back to today. */
+  now?: () => void;
   /** Moves the task itself. */
   move?: (to: "up" | "down" | "left" | "right") => void;
   /** Opens the task beside the view, or in its own tab. */

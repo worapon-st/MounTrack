@@ -42,7 +42,9 @@ export function DayBars({ days, spent, today, shown, onShow, onOpen }: DayBarsPr
                 style={{ height: seconds > 0 ? `max(3px, ${(seconds / most) * 100}%)` : "1px" }}
               />
             </span>
-            <span className={cn("truncate", (day === shown || day === today) && "font-medium text-foreground")}>{shortDays[weekdayOf(day)]}</span>
+            <span className={cn("truncate", (day === shown || day === today) && "font-medium text-foreground")}>
+              {shortDays[weekdayOf(day)]}
+            </span>
           </button>
         );
       })}

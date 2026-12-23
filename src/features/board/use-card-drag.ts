@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useNoKeys } from "@/features/tasks/use-no-keys";
 import type { Group } from "@/features/views/arrange";
 import { staysPut, targetAt, type DropTarget } from "./drop-target";
 
@@ -39,6 +40,7 @@ export function useCardDrag({ groups, sorted, together, onDrop }: CardDragOption
   });
 
   const dragging = drag !== null;
+  useNoKeys(dragging);
   useEffect(() => {
     if (!dragging) return;
     const move = (event: PointerEvent) => {
@@ -47,15 +49,11 @@ export function useCardDrag({ groups, sorted, together, onDrop }: CardDragOption
     };
     // The cards also move under a still pointer, while a column scrolls by itself.
     const scroll = () => aim();
-    // A key such as Escape or Delete must not reach the view while a card is in the air.
-    const key = (event: KeyboardEvent) => event.preventDefault();
     window.addEventListener("pointermove", move);
     window.addEventListener("scroll", scroll, true);
-    window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("scroll", scroll, true);
-      window.removeEventListener("keydown", key, true);
     };
   }, [dragging]);
 

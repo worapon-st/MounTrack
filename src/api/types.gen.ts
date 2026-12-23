@@ -52,7 +52,7 @@ export type Field = { id: string, spaceId: string, listId: string | null, name: 
 
 export type Resource = { id: string, item: ItemRef, name: string, url: string, sortKey: string, };
 
-export type Layout = "list" | "board";
+export type Layout = "list" | "board" | "calendar" | "timeline";
 
 export type FilterTest = "is" | "isNot" | "contains" | "before" | "after" | "less" | "greater" | "empty" | "notEmpty";
 
@@ -161,7 +161,7 @@ export type TrashItem = { item: ItemRef, name: string,
  */
 place: string, deletedAt: string, };
 
-export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "estimate", "to": number | null } | { "set": "repeat", "to": RepeatRule | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
+export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "shift", "to": number } | { "set": "estimate", "to": number | null } | { "set": "repeat", "to": RepeatRule | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 

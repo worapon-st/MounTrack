@@ -12,7 +12,8 @@ export function useDays(from: string, to: string): { all: Stretch[] | undefined;
   const { data, error, refetch } = useQuery(timeQuery(from, to));
   const now = useNow(structure.timer !== null);
   const all = useMemo(
-    () => data && stretches(data, now || undefined).filter((stretch) => stretch.day >= from && stretch.day <= to && task.has(stretch.taskId)),
+    () =>
+      data && stretches(data, now || undefined).filter((stretch) => stretch.day >= from && stretch.day <= to && task.has(stretch.taskId)),
     [data, now, from, to, task],
   );
   return { all, error, retry: () => void refetch() };

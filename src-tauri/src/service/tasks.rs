@@ -5,6 +5,7 @@ use serde_json::Value;
 use super::change::{Change, Row, gone, row, word};
 use super::places::{check_dates, checked_day};
 use super::{check, fields, order, repeat, statuses, tags, time};
+use crate::day::Day;
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, Status, StatusCategory, TaskEdit};
 
@@ -120,6 +121,14 @@ fn edit_one(change: &Change, id: &str, edits: &[TaskEdit]) -> Result<()> {
                 values.extend(row! { "due_date": checked_day(change, day.as_deref())? });
                 if day.is_none() {
                     values.extend(row! { "due_time": Value::Null });
+                }
+            }
+            TaskEdit::Shift(days) => {
+                let dates = change.row(ItemKind::Task, id, "start_date, due_date")?.ok_or_else(gone)?;
+                for (column, day) in dates {
+                    let Some(day) = day.as_str().and_then(Day::read) else { continue };
+                    let moved = Day(day.0 + i64::from(*days)).to_string();
+                    values.insert(column, checked_day(change, Some(&moved))?.into());
                 }
             }
             TaskEdit::DueTime(time) => {

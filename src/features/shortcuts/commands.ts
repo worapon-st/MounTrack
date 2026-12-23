@@ -9,6 +9,9 @@ import {
   ArrowUpToLine,
   AppWindow,
   Calendar,
+  CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
   CircleDot,
   Eraser,
   FilePlus2,
@@ -212,6 +215,18 @@ function viewCommands(shell: Shell): AppCommand[] {
     {
       ...view("filter", "Filter tasks", Filter, () => viewKeys().filter?.(), key("KeyF")),
       available: () => viewKeys().filter !== undefined,
+    },
+    {
+      ...view("earlier", "Show earlier days", ChevronLeft, () => viewKeys().page?.(-1), key("PageUp", "PgUp")),
+      available: () => viewKeys().page !== undefined,
+    },
+    {
+      ...view("later", "Show later days", ChevronRight, () => viewKeys().page?.(1), key("PageDown", "PgDn")),
+      available: () => viewKeys().page !== undefined,
+    },
+    {
+      ...view("now", "Show today", CalendarCheck, () => viewKeys().now?.(), key("Home")),
+      available: () => viewKeys().now !== undefined,
     },
     view("next-tab", "Next tab", ArrowRight, () => shell.changeTabs((open) => stepTab(open, 1)), key("Tab", "Tab", { mod: true, whileTyping: true })),
     view(

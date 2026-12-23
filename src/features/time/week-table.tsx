@@ -33,7 +33,12 @@ export function WeekTable({ all, days, today }: WeekTableProps) {
               Task
             </th>
             {days.map((day) => (
-              <th key={day} scope="col" title={formatFullDay(day)} className={cn("w-17 px-2 text-right font-normal", day === today && "font-medium text-foreground")}>
+              <th
+                key={day}
+                scope="col"
+                title={formatFullDay(day)}
+                className={cn("w-17 px-2 text-right font-normal", day === today && "font-medium text-foreground")}
+              >
                 {shortDays[weekdayOf(day)]}
               </th>
             ))}

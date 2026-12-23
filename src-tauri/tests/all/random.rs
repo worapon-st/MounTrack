@@ -71,7 +71,7 @@ fn rule(dice: &mut Dice) -> RepeatRule {
 
 fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<TaskEdit> {
     let ids: Vec<String> = tasks.iter().map(|t| t.id.clone()).collect();
-    Some(match dice.roll(16) {
+    Some(match dice.roll(17) {
         0 => TaskEdit::Title(format!("Title {}", dice.roll(999))),
         1 => TaskEdit::Description(format!("Text {}", dice.roll(999))),
         2 => TaskEdit::Status(dice.pick(&structure.statuses)?.id.clone()),
@@ -90,6 +90,7 @@ fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<T
         }
         13 => TaskEdit::Repeat((dice.roll(4) > 0).then(|| rule(dice))),
         14 => TaskEdit::Category(StatusCategory::Done),
+        15 => TaskEdit::Shift(dice.roll(41) as i32 - 20),
         _ => TaskEdit::After(dice.maybe(&ids)),
     })
 }

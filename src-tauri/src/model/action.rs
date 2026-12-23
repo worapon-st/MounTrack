@@ -161,6 +161,8 @@ pub enum TaskEdit {
     Start(Option<String>),
     Due(Option<String>),
     DueTime(Option<String>),
+    /// Moves the dates that are set by so many days, so the task takes as long as before.
+    Shift(i32),
     Estimate(Option<u32>),
     /// Without a due date the task gets the first day of the rule.
     Repeat(Option<RepeatRule>),

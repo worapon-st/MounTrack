@@ -42,30 +42,28 @@ export function TodayPage() {
           </header>
           <div className="grid max-w-300 grid-cols-1 gap-x-12 gap-y-10 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
             <div ref={content} className="min-w-0">
-            {all.length === 0 ? (
-              <NothingDue />
-            ) : (
-              <section aria-label="Do today">
-                <div className="flex items-center justify-between gap-3 pb-2">
-                  <h2 className="text-section">
-                    Do today <span className="font-normal text-muted-foreground tabular-nums">{all.length}</span>
-                  </h2>
-                  <Button size="sm" onClick={() => setOverlay({ kind: "newTask", listId: null, edits: [{ set: "due", to: today }] })}>
-                    <Plus /> New task
-                  </Button>
-                </div>
-                <DoToday tasks={tasks} view={view} width={width} today={today} more={more} />
-              </section>
-            )}
+              {all.length === 0 ? (
+                <NothingDue />
+              ) : (
+                <section aria-label="Do today">
+                  <div className="flex items-center justify-between gap-3 pb-2">
+                    <h2 className="text-section">
+                      Do today <span className="font-normal text-muted-foreground tabular-nums">{all.length}</span>
+                    </h2>
+                    <Button size="sm" onClick={() => setOverlay({ kind: "newTask", listId: null, edits: [{ set: "due", to: today }] })}>
+                      <Plus /> New task
+                    </Button>
+                  </div>
+                  <DoToday tasks={tasks} view={view} width={width} today={today} more={more} />
+                </section>
+              )}
             </div>
             {workspace.tasks.length > 0 && <TimeTracked today={today} />}
           </div>
         </div>
         {view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}
       </main>
-      {view.panel && workspace.task.has(view.panel) && (
-        <TaskPanel id={view.panel} onClose={view.closePanel} onStep={view.goTo} />
-      )}
+      {view.panel && workspace.task.has(view.panel) && <TaskPanel id={view.panel} onClose={view.closePanel} onStep={view.goTo} />}
     </>
   );
 }

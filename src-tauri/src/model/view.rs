@@ -8,6 +8,8 @@ use super::ItemRef;
 pub enum Layout {
     List,
     Board,
+    Calendar,
+    Timeline,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

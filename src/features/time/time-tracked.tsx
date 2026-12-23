@@ -26,7 +26,12 @@ export function TimeTracked({ today }: { today: string }) {
   }
   if (!all) return null;
 
-  const [most] = [...sumBy(all.filter(({ day }) => day === shown), ({ taskId }) => taskId)].sort((a, b) => b[1] - a[1]);
+  const [most] = [
+    ...sumBy(
+      all.filter(({ day }) => day === shown),
+      ({ taskId }) => taskId,
+    ),
+  ].sort((a, b) => b[1] - a[1]);
   const spent = sumBy(all, ({ day }) => day);
   const name = shortDays[weekdayOf(shown)];
   return (
@@ -51,7 +56,9 @@ export function TimeTracked({ today }: { today: string }) {
         <>
           <DayBars days={days} spent={spent} today={today} shown={shown} onShow={setPointed} onOpen={() => open({ kind: "time" })} />
           <p className="truncate pt-3">
-            {most ? `${name}, ${formatSpent(spent.get(shown) ?? 0)}, mostly ${workspace.task.get(most[0])?.title ?? ""}` : `${name}, no time tracked`}
+            {most
+              ? `${name}, ${formatSpent(spent.get(shown) ?? 0)}, mostly ${workspace.task.get(most[0])?.title ?? ""}`
+              : `${name}, no time tracked`}
           </p>
         </>
       )}

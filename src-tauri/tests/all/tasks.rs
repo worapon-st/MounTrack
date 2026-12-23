@@ -319,3 +319,40 @@ fn a_subtask_that_moves_along_with_its_task_stays_its_subtask() {
     app.edit(&[&task, &child], vec![TaskEdit::List(bath.clone())]);
     assert_eq!((app.get(&child).parent_id, app.get(&child).list_id), (Some(task), bath));
 }
+
+#[test]
+fn tasks_that_move_together_keep_their_length_and_the_time_between_them() {
+    let mut app = App::new();
+    let (_, list) = app.one_list();
+    let ids = ["Both dates", "Due only", "Start only", "No date"].map(|title| app.task(&list, title));
+    let day = |day: &str| Some(day.to_string());
+    let set = |app: &mut App, id: &str, start, due| {
+        app.edit(&[id], vec![TaskEdit::Start(start), TaskEdit::Due(due)])
+    };
+    set(&mut app, &ids[0], day("2026-12-28"), day("2026-12-30"));
+    set(&mut app, &ids[1], None, day("2028-02-28"));
+    set(&mut app, &ids[2], day("2026-12-31"), None);
+    let dates = |app: &App| {
+        ids.clone().map(|id| {
+            let task = app.get(&id);
+            (task.start_date, task.due_date)
+        })
+    };
+    let before = dates(&app);
+    let all: Vec<&str> = ids.iter().map(String::as_str).collect();
+
+    app.edit(&all, vec![TaskEdit::Shift(2)]);
+    let moved = [
+        (day("2026-12-30"), day("2027-01-01")),
+        (None, day("2028-03-01")),
+        (day("2027-01-02"), None),
+        (None, None),
+    ];
+    assert_eq!(dates(&app), moved);
+    app.undo();
+    assert_eq!(dates(&app), before, "one step");
+
+    let too_far = Action::EditTasks { ids: vec![ids[0].clone()], edits: vec![TaskEdit::Shift(i32::MAX)] };
+    app.refused(too_far);
+    assert_eq!(dates(&app), before);
+}

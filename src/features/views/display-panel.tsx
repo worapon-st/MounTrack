@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { ViewConfig } from "@/api";
+import type { Layout, ViewConfig } from "@/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Select } from "@/components/ui/select";
@@ -8,34 +8,38 @@ import type { ViewProperty } from "./properties";
 type DisplayPanelProps = {
   config: ViewConfig;
   properties: ViewProperty[];
-  /** A board always has columns. */
-  mustGroup: boolean;
+  layout: Layout;
   onChange: (patch: Partial<ViewConfig>) => void;
 };
 
 /** How a view is grouped and sorted, and what it shows of each task. */
-export function DisplayPanel({ config, properties, mustGroup, onChange }: DisplayPanelProps) {
+export function DisplayPanel({ config, properties, layout, onChange }: DisplayPanelProps) {
   const { sort, group, show } = config;
   const groups = properties.filter((property) => property.groups).map(({ by, name }) => ({ value: by, label: name }));
+  // A board always has columns, and a calendar has its days.
+  const mustGroup = layout === "board";
   const Direction = sort?.descending ? ArrowDown : ArrowUp;
   return (
     <div className="grid w-76 max-w-full gap-3 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-muted-foreground">{mustGroup ? "Columns" : "Group by"}</span>
-        <Select
-          autoFocus
-          label={mustGroup ? "Columns" : "Group by"}
-          className="w-44"
-          value={group ?? ""}
-          options={mustGroup ? groups : [...groups, { value: "", label: "Nothing" }]}
-          onValueChange={(by) => onChange({ group: by || null })}
-        />
-      </div>
+      {layout !== "calendar" && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">{mustGroup ? "Columns" : "Group by"}</span>
+          <Select
+            autoFocus
+            label={mustGroup ? "Columns" : "Group by"}
+            className="w-44"
+            value={group ?? ""}
+            options={mustGroup ? groups : [...groups, { value: "", label: "Nothing" }]}
+            onValueChange={(by) => onChange({ group: by || null })}
+          />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <span className="text-muted-foreground">Sort by</span>
         <span className="flex w-44 gap-1.5">
           <Select
             label="Sort by"
+            autoFocus={layout === "calendar"}
             className="min-w-0 flex-1"
             value={sort?.by ?? ""}
             options={[{ value: "", label: "My own order" }, ...properties.map(({ by, name }) => ({ value: by, label: name }))]}

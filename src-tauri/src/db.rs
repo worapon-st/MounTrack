@@ -20,6 +20,7 @@ fn steps() -> Vec<M<'static>> {
         M::up(include_str!("../migrations/003_docs.sql")),
         M::up(include_str!("../migrations/004_recurrence.sql")),
         M::up(include_str!("../migrations/005_time_entry.sql")),
+        M::up(include_str!("../migrations/006_more_layouts.sql")),
     ]
 }
 

@@ -1,4 +1,4 @@
-import { todayKey } from "@/lib/calendar";
+import { addDays, todayKey } from "@/lib/calendar";
 import { firstDay } from "@/lib/recurrence";
 import type { Action, DocEdit, ItemKind, ProjectEdit, Status, Structure, Task, TaskEdit } from "./types.gen";
 
@@ -201,6 +201,10 @@ function editTask(
       return { ...task, startDate: edit.to };
     case "due":
       return { ...task, dueDate: edit.to, dueTime: edit.to ? task.dueTime : null, repeat: edit.to ? task.repeat : null };
+    case "shift": {
+      const moved = (day: string | null) => day && addDays(day, edit.to);
+      return { ...task, startDate: moved(task.startDate), dueDate: moved(task.dueDate) };
+    }
     case "dueTime":
       return { ...task, dueTime: edit.to };
     case "estimate":

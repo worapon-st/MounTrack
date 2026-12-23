@@ -1,6 +1,8 @@
 import { Ellipsis, Plus, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Board } from "@/features/board/board";
+import { CalendarView } from "@/features/calendar/calendar-view";
+import { useCalendar } from "@/features/calendar/use-calendar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
@@ -26,8 +28,9 @@ import { Overview } from "./overview";
 import { projectViews, type ProjectView } from "./views";
 
 const noGroups: never[] = [];
+const noTasks: never[] = [];
 
-/** A space, a folder or a list, looked at in one of three ways. */
+/** A space, a folder or a list, looked at in one of several ways. */
 export function ProjectPage({ scope }: { scope: Scope }) {
   const shell = useShell();
   if (!shell.workspace[scope.kind].has(scope.id)) return <MissingPage kind={scope.kind} />;
@@ -51,6 +54,7 @@ function Project({ scope }: { scope: Scope }) {
     [layout, workspace, scope, config, today],
   );
   const sorted = config.sort !== null;
+  const calendar = useCalendar(scope.id, layout === "calendar" ? (groups[0]?.tasks ?? noTasks) : noTasks, sorted, layout === "calendar");
 
   /** Sections of the list that are folded away. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
@@ -59,7 +63,7 @@ function Project({ scope }: { scope: Scope }) {
     [groups, layout, folded],
   );
   const listColumns = useMemo(() => (layout === "list" ? [columns.flat()] : columns), [layout, columns]);
-  const view = useTaskView(scope.id, listColumns);
+  const view = useTaskView(scope.id, layout === "calendar" ? calendar.columns : listColumns);
 
   const [filtering, setFiltering] = useState(false);
   const newTaskList = () => workspace.task.get(view.current ?? "")?.listId ?? listsIn(workspace, scope)[0]?.id ?? null;
@@ -73,9 +77,10 @@ function Project({ scope }: { scope: Scope }) {
       filter: () => setFiltering(true),
       move: (to) => {
         const ids = view.current ? view.together(view.current) : [];
-        const action = moveStep(groups, ids, to, sorted);
+        const action =
+          layout === "calendar" ? calendar.step(workspace.task.get(view.current ?? ""), ids, to) : moveStep(groups, ids, to, sorted);
         if (!action) return;
-        view.askFocus();
+        if (layout !== "calendar") view.askFocus();
         run(action);
       },
     }),
@@ -104,7 +109,9 @@ function Project({ scope }: { scope: Scope }) {
             />
             <Menu label={name} align="start" items={placeMenu(shell, scope)} trigger={<IconButton icon={Ellipsis} size="sm" label="More" />} />
           </div>
-          <Segmented shrinks label="View" value={shown} onValueChange={show} options={projectViews} />
+          {/* In a narrow window the tools go on a line of their own, not one by one. */}
+          <span aria-hidden className="hidden basis-full @max-2xl:block" />
+          <Segmented shrinks className="@max-2xl:mr-auto" label="View" value={shown} onValueChange={show} options={projectViews} />
           {layout && <ViewTools scope={scope} layout={layout} filtering={filtering} onFiltering={setFiltering} onShow={show} />}
           <Button variant="primary" onClick={() => setOverlay({ kind: "newTask", listId: newTaskList() })}>
             <Plus /> <span className="@max-4xl:sr-only">New task</span>
@@ -124,6 +131,7 @@ function Project({ scope }: { scope: Scope }) {
             }}
           />
         )}
+        {!empty && layout === "calendar" && <CalendarView calendar={calendar} config={config} view={view} newTaskList={newTaskList} />}
         {layout && view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}
       </main>
       {view.panel && workspace.task.has(view.panel) && (

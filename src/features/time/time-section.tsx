@@ -88,7 +88,10 @@ function EntryRow({ entry }: { entry: TimeEntry }) {
         open={editing}
         onOpenChange={setEditing}
         trigger={
-          <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-md px-2.25 text-left tabular-nums -outline-offset-2">
+          <button
+            type="button"
+            className="flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-md px-2.25 text-left tabular-nums -outline-offset-2"
+          >
             <span className="w-24 shrink-0 truncate">{day}</span>
             <span className="min-w-0 flex-1 truncate text-muted-foreground">{when}</span>
             <span>{entry.endedAt ? formatSpent(secondsOf(entry)) : formatClock(elapsed)}</span>

@@ -22,7 +22,7 @@ type ViewToolsProps = {
   /** The filter panel is open. The F key opens it too. */
   filtering: boolean;
   onFiltering: (open: boolean) => void;
-  /** A saved view can be in the other layout. */
+  /** A saved view can be in another layout. */
   onShow: (view: ProjectView) => void;
 };
 
@@ -59,7 +59,7 @@ export function ViewTools({ scope, layout, filtering, onFiltering, onShow }: Vie
           align="end"
           trigger={<IconButton icon={SlidersHorizontal} variant="outline" label="Display" />}
         >
-          <DisplayPanel config={config} properties={properties} mustGroup={layout === "board"} onChange={change} />
+          <DisplayPanel config={config} properties={properties} layout={layout} onChange={change} />
         </Popover>
         <SavedViews scope={scope} layout={layout} config={config} saved={saved} onShow={onShow} />
       </div>

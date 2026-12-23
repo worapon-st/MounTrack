@@ -106,6 +106,8 @@ const shortWeekday = format({ weekday: "short" });
 const shortDay = format({ day: "numeric", month: "short" });
 const longWeekday = format({ weekday: "long" });
 const longDay = format({ day: "numeric", month: "long", year: "numeric" });
+/** 1 Jan */
+export const formatShortDay = shortDay;
 /** December 2026 */
 export const formatMonth = format({ month: "long", year: "numeric" });
 /** Friday 25 December 2026 */

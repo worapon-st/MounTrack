@@ -22,7 +22,10 @@ test("one timer runs, shows in the sidebar, and counts for its task", async ({ p
   await expect(timer(page)).toContainText("Export docs to Markdown");
   await expect(page.getByRole("button", { name: "Stop the timer: 1m" })).toBeVisible();
 
-  await timer(page).getByRole("button", { name: "Write SQLite migrations" }).or(timer(page).getByRole("button", { name: "Export docs to Markdown" })).click();
+  await timer(page)
+    .getByRole("button", { name: "Write SQLite migrations" })
+    .or(timer(page).getByRole("button", { name: "Export docs to Markdown" }))
+    .click();
   await page.keyboard.press("w");
   await expect(timer(page)).toBeHidden();
   await expect(page.getByRole("status").filter({ hasText: "Tracked 1m on “Export docs to Markdown”." })).toBeVisible();
@@ -59,12 +62,18 @@ test("time is added by hand, corrected and deleted", async ({ page }) => {
   await expect(entries.getByRole("listitem")).toHaveText(/Yesterday.*09:00 to 10:30.*1h 30m/);
   await expect(page.getByRole("button", { name: "Start the timer: 1h 30m" })).toBeVisible();
 
-  await entries.getByRole("button", { name: /09:00 to 10:30/ }).first().click();
+  await entries
+    .getByRole("button", { name: /09:00 to 10:30/ })
+    .first()
+    .click();
   await page.getByRole("textbox", { name: "How long" }).fill("2h");
   await page.keyboard.press("Enter");
   await expect(entries.getByRole("listitem")).toHaveText(/09:00 to 11:00.*2h/);
 
-  await entries.getByRole("button", { name: /09:00 to 11:00/ }).first().click();
+  await entries
+    .getByRole("button", { name: /09:00 to 11:00/ })
+    .first()
+    .click();
   await page.getByRole("textbox", { name: "Day" }).fill("2099-01-01");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert")).toContainText("in the future");

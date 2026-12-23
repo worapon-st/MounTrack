@@ -1,4 +1,4 @@
-import { Bookmark, Check, LayoutList, Pencil, Plus, RefreshCw, SquareKanban, Trash2 } from "lucide-react";
+import { Bookmark, Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Layout, SavedView, ViewConfig } from "@/api";
 import { IconButton } from "@/components/ui/icon-button";
@@ -6,7 +6,7 @@ import { Menu, type MenuItem } from "@/components/ui/menu";
 import type { Scope } from "@/features/data/workspace";
 import { deleteItems } from "@/features/places/delete-items";
 import { NameDialog } from "@/features/places/name-dialog";
-import type { ProjectView } from "@/features/project/views";
+import { projectViews, type ProjectView } from "@/features/project/views";
 import { useShell } from "@/features/shell/shell-context";
 
 type SavedViewsProps = {
@@ -48,7 +48,7 @@ export function SavedViews({ scope, layout, config, saved, onShow }: SavedViewsP
         items={[
           ...saved.map((view) => ({
             label: view.name ?? "",
-            icon: isShown(view) ? Check : view.layout === "board" ? SquareKanban : LayoutList,
+            icon: isShown(view) ? Check : (projectViews.find(({ value }) => value === view.layout)?.icon ?? Bookmark),
             onSelect: () => open(view),
           })),
           ...(saved.length > 0 ? ["separator" as const] : []),

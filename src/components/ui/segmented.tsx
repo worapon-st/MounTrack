@@ -12,10 +12,11 @@ type SegmentedProps<T extends string> = {
   options: readonly { value: T; label: string; icon?: LucideIcon }[];
   /** Shows only the icons where there is little room. */
   shrinks?: boolean;
+  className?: string;
 };
 
 /** One choice out of a few. The highlight slides to the new one. */
-export function Segmented<T extends string>({ label, value, onValueChange, options, shrinks = false }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, onValueChange, options, shrinks = false, className }: SegmentedProps<T>) {
   const id = useId();
   const timing = useTiming("highlight");
   return (
@@ -27,7 +28,7 @@ export function Segmented<T extends string>({ label, value, onValueChange, optio
         const chosen = options.find((option) => option.value === next);
         if (chosen) onValueChange(chosen.value);
       }}
-      className="inline-flex rounded-lg bg-muted p-0.5"
+      className={cn("inline-flex rounded-lg bg-muted p-0.5", className)}
     >
       {options.map(({ value: option, label: text, icon: Icon }) => (
         <ToggleGroup.Item

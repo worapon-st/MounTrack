@@ -103,7 +103,11 @@ export function TimeForm({ taskId, entry, onDone }: TimeFormProps) {
         {input("Day", dayText, setDayText, "Today")}
         {input(runs ? "Started at" : "From", start, setStart, from !== null && duration > 0 ? formatTime(from) : "09:00", runs)}
       </div>
-      <p id={id} role={error ? "alert" : undefined} className={error ? "text-meta text-destructive" : "min-h-4.5 text-meta text-muted-foreground tabular-nums"}>
+      <p
+        id={id}
+        role={error ? "alert" : undefined}
+        className={error ? "text-meta text-destructive" : "min-h-4.5 text-meta text-muted-foreground tabular-nums"}
+      >
         {error ?? (span && day ? `${formatDue(day, today)}, ${span}` : "")}
       </p>
       <div className="flex justify-end gap-2">

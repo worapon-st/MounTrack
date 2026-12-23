@@ -18,8 +18,10 @@ pub(super) fn last(change: &Change, kind: ItemKind) -> Result<String> {
 /// Moves an item right after another, or to the front. Hidden and deleted items
 /// keep their place, so two items never share a key.
 pub(super) fn place(change: &Change, kind: ItemKind, id: &str, after: Option<&str>) -> Result<()> {
-    if kind == ItemKind::Tag {
-        return Err(AppError::invalid("Tags are always sorted by name."));
+    match kind {
+        ItemKind::Tag => return Err(AppError::invalid("Tags are always sorted by name.")),
+        ItemKind::TimeEntry => return Err(AppError::invalid("Time is always sorted by when it was.")),
+        _ => {}
     }
     if after == Some(id) {
         return Ok(());
