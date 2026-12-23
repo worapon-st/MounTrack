@@ -2,7 +2,7 @@ import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type Ann
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ContextMenu } from "@/components/ui/menu";
-import { listsIn, tasksIn } from "@/features/data/workspace";
+import { listsIn } from "@/features/data/workspace";
 import { useShell } from "@/features/shell/shell-context";
 import { moveTo } from "@/features/tasks/move";
 import { taskMenu } from "@/features/tasks/task-menu";
@@ -14,7 +14,6 @@ import { useToday } from "@/lib/use-today";
 import { LiftedCard } from "./card";
 import { Column } from "./column";
 import { columnAt } from "./drop-target";
-import { AllFiltered, NoLists } from "./empty-board";
 import { useCardDrag } from "./use-card-drag";
 
 const nothing: ReadonlySet<string> = new Set();
@@ -49,11 +48,10 @@ export function Board({ scope, groups, config, view, sorted }: TasksProps) {
   const lifted = useMemo(() => (drag ? new Set(drag.ids) : nothing), [drag]);
   const held = drag && workspace.task.get(drag.id);
 
-  const total = groups.reduce((sum, group) => sum + group.tasks.length, 0);
   const lists = listsIn(workspace, scope);
   const [firstList] = lists;
-  if (!firstList) return <NoLists scope={scope} />;
-  if (total === 0 && config.filters.length > 0 && tasksIn(workspace, scope).length > 0) return <AllFiltered scope={scope} />;
+  const total = groups.reduce((sum, group) => sum + group.tasks.length, 0);
+  if (!firstList) return null;
 
   const sortedBy = config.sort
     ? (propertiesOf(workspace, scope).find((property) => property.by === config.sort?.by)?.name.toLowerCase() ?? null)
@@ -108,6 +106,7 @@ export function Board({ scope, groups, config, view, sorted }: TasksProps) {
                   key={group.id}
                   group={group}
                   listId={group.by === "list" ? group.id : firstList.id}
+                  inOneList={scope.kind === "list" || group.by === "list"}
                   workspace={workspace}
                   view={view}
                   show={config.show}

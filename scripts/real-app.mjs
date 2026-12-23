@@ -1,0 +1,73 @@
+// Starts the real app, Rust, SQLite and window, so a script can drive it.
+// Its data always goes to a temporary folder.
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium, expect } from "@playwright/test";
+
+const freePort = () =>
+  new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+
+/** `launch(name)` keeps its data in `folder`/`name`, so the same name starts the same app again. */
+export async function realApp(build) {
+  const exe = join("src-tauri", "target", build, process.platform === "win32" ? "workbench.exe" : "workbench");
+  const folder = await mkdtemp(join(tmpdir(), "workbench-e2e-"));
+  const running = new Set();
+
+  async function launch(name) {
+    const port = await freePort();
+    const started = Date.now();
+    const child = spawn(exe, {
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        WORKBENCH_DATA_DIR: join(folder, name),
+        WEBVIEW2_USER_DATA_FOLDER: join(folder, `${name}-webview`),
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+      },
+    });
+    running.add(child);
+    const exited = new Promise((resolve) => child.on("exit", (code) => (running.delete(child), resolve(code))));
+
+    let browser;
+    await expect
+      .poll(async () => (browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null)) !== null, {
+        timeout: 20_000,
+        intervals: [50],
+      })
+      .toBe(true);
+    const [context] = browser.contexts();
+    const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+    await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 20_000 });
+    const isVisible = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "main" }));
+    await expect.poll(isVisible, { timeout: 10_000, intervals: [20] }).toBe(true);
+    // The app notes when its data is on screen. Connecting to it takes longer than that.
+    const usable = await page.evaluate(() => performance.timeOrigin + (performance.getEntriesByName("usable")[0]?.startTime ?? performance.now()));
+    const seconds = (usable - started) / 1000;
+
+    const close = async () => {
+      // The window goes away under the click, so the click itself may not report back.
+      await page.getByTitle("Close Workbench").click({ timeout: 3_000 }).catch(() => undefined);
+      const code = await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 8_000, "still running"))]);
+      expect(code, "the close button should quit the app").toBe(0);
+      await browser.close().catch(() => undefined);
+    };
+    return { page, close, seconds };
+  }
+
+  async function cleanUp() {
+    for (const child of running) child.kill();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((error) =>
+      console.log(`Left behind ${folder}: ${error.message}`),
+    );
+  }
+  return { folder, launch, cleanUp };
+}

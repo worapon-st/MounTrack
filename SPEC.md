@@ -27,12 +27,14 @@ Look, type, colour and motion are in `DESIGN.md`.
 - `Ctrl/Cmd+K` command palette: every action and search of every item.
 - Single-key shortcuts when no text field has focus: `C` new task, `S` status, `P` priority, `D` due date, `T` tags, `J/K` or arrows move, `Enter` open, `Esc` close, `?` shortcut list.
 - Shortcuts use the physical key (`event.code`), so they work with a non-English keyboard layout. Ignore key events during IME composition.
-- `Ctrl/Cmd+Z` undoes the last data change (create, edit, move, delete).
+- `Ctrl/Cmd+Z` undoes the last data change (create, edit, move, delete), with a message that names it. `Ctrl/Cmd+Shift+Z` and `Ctrl+Y` redo. In a text field these keys undo the typing.
 - Every screen has a useful empty state. Every drag action also has a keyboard or menu way.
 
 ## 3. Tasks (ClickUp + Trello)
 
 **Hierarchy:** Space > Folder (optional) > List > Task > Subtask (one level).
+
+**Folders and Lists** are my projects. Each has its own status (one of the four categories below), priority, dates, tags, summary, description and links.
 
 **Task fields:** title, Markdown description, status, priority (Urgent, High, Normal, Low, None), start date, due date (optional time), time estimate, tags, checklist, custom fields.
 

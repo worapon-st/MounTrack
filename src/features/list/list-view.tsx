@@ -70,7 +70,7 @@ export function ListView({ scope, groups, config, view, folded, onFold }: ListVi
   useEffect(() => virtual.measure(), [lines, virtual]);
 
   const currentLine = lines.findIndex((line) => line.kind === "task" && line.task.id === view.current);
-  const seen = useRef(view.current);
+  const seen = useRef<string | null>(null);
   useEffect(() => {
     if (seen.current === view.current) return;
     seen.current = view.current;

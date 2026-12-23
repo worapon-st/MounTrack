@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { ToggleGroup } from "radix-ui";
 import { useId } from "react";
+import { cn } from "@/lib/cn";
 import { useTiming } from "@/lib/motion";
 
 type SegmentedProps<T extends string> = {
@@ -9,10 +10,12 @@ type SegmentedProps<T extends string> = {
   value: T;
   onValueChange: (value: T) => void;
   options: readonly { value: T; label: string; icon?: LucideIcon }[];
+  /** Shows only the icons where there is little room. */
+  shrinks?: boolean;
 };
 
 /** One choice out of a few. The highlight slides to the new one. */
-export function Segmented<T extends string>({ label, value, onValueChange, options }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, onValueChange, options, shrinks = false }: SegmentedProps<T>) {
   const id = useId();
   const timing = useTiming("highlight");
   return (
@@ -30,11 +33,16 @@ export function Segmented<T extends string>({ label, value, onValueChange, optio
         <ToggleGroup.Item
           key={option}
           value={option}
-          className="group/segment relative flex h-7.5 min-w-20 items-center justify-center gap-2 rounded-md px-3 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground data-[state=on]:text-foreground"
+          className={cn(
+            "group/segment relative flex h-7.5 min-w-20 items-center justify-center gap-2 rounded-md px-3 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground data-[state=on]:text-foreground",
+            shrinks && "@max-2xl:min-w-10",
+          )}
         >
           {option === value && (
             <motion.span
               layoutId={id}
+              // It moves by being drawn in another place. Without this, motion measures the page on every render.
+              layoutDependency={id}
               transition={timing}
               className="absolute inset-0 rounded-md border bg-background"
             />
@@ -42,7 +50,7 @@ export function Segmented<T extends string>({ label, value, onValueChange, optio
           {Icon && (
             <Icon className="relative size-4 stroke-[1.75] transition-[scale] duration-150 group-hover/segment:scale-110" />
           )}
-          <span className="relative">{text}</span>
+          <span className={cn("relative", shrinks && "@max-2xl:sr-only")}>{text}</span>
         </ToggleGroup.Item>
       ))}
     </ToggleGroup.Root>

@@ -11,6 +11,29 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "projects-empty", scenario: "empty", open: (page) => page.getByRole("button", { name: "Projects", exact: true }).click() },
   { name: "projects-stress", scenario: "stress", open: (page) => page.getByRole("button", { name: "Projects", exact: true }).first().click() },
   { name: "space-long-name", scenario: "stress", width: 1024, open: openLongSpace },
+  { name: "space", scenario: "demo", open: (page) => openPlace(page, "Personal") },
+  { name: "overview", scenario: "demo", open: (page) => openPlace(page, "ProjTracker", "1") },
+  { name: "overview-new", scenario: "demo", open: (page) => openPlace(page, "Chores", "1") },
+  { name: "overview-stress", scenario: "stress", width: 1024, open: async (page) => (await openLongList(page), await page.keyboard.press("1")) },
+  { name: "board", scenario: "demo", open: (page) => openPlace(page, "ProjTracker", "2") },
+  { name: "board-stress", scenario: "stress", width: 1024, open: async (page) => (await openLongList(page), await page.keyboard.press("2")) },
+  { name: "board-panel-1024", scenario: "demo", width: 1024, open: async (page) => (await choose(page, "ProjTracker"), await press(page, "2"), await openPanel(page)) },
+  { name: "list", scenario: "demo", open: (page) => openPlace(page, "ProjTracker", "3") },
+  { name: "list-stress", scenario: "stress", width: 1024, open: async (page) => (await openLongList(page), await page.keyboard.press("3")) },
+  { name: "list-selected", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "j", "x", "j", "x")) },
+  { name: "list-panel", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await openPanel(page)) },
+  { name: "list-empty", scenario: "space", open: makeList },
+  { name: "task", scenario: "demo", open: (page) => choose(page, "Write SQLite") },
+  { name: "task-stress", scenario: "stress", width: 1024, open: async (page) => (await openLongList(page), await press(page, "3", "j", "Control+Enter")) },
+  { name: "filter", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "f"), await page.keyboard.type("prio"), await press(page, "Enter")) },
+  { name: "display", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await page.getByRole("button", { name: "Display" }).click()) },
+  { name: "due-date", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "j", "d")) },
+  { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
+  { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
+  { name: "trash", scenario: "demo", open: deleteSome },
+  { name: "trash-empty", scenario: "demo", open: (page) => page.getByRole("button", { name: "Trash", exact: true }).click() },
+  { name: "new-task", scenario: "demo", open: async (page) => (await press(page, "c"), await page.keyboard.type("Call the bank")) },
+  { name: "palette-search", scenario: "demo", open: async (page) => (await press(page, "Control+KeyK"), await page.keyboard.type("do")) },
   { name: "new-space", scenario: "demo", open: (page) => page.getByRole("button", { name: "Create space" }).click() },
   { name: "palette", scenario: "demo", open: (page) => page.keyboard.press("Control+KeyK") },
   { name: "shortcuts", scenario: "demo", open: (page) => page.keyboard.press("Shift+Slash") },
@@ -28,6 +51,40 @@ async function choose(page: Page, text: string) {
   await page.keyboard.press("Control+KeyK");
   await page.keyboard.type(text);
   await page.keyboard.press("Enter");
+}
+async function press(page: Page, ...keys: string[]) {
+  for (const key of keys) await page.keyboard.press(key);
+}
+async function openPlace(page: Page, name: string, view?: string) {
+  await page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
+  if (view) await page.keyboard.press(view);
+}
+async function openPanel(page: Page) {
+  await page.locator("[data-task]").filter({ hasText: "Write SQLite" }).click();
+  await expect(page.getByRole("complementary", { name: "Write SQLite migrations" })).toBeVisible();
+}
+async function openLongList(page: Page) {
+  await choose(page, "electrics benches");
+  await page.keyboard.press("2");
+}
+async function makeList(page: Page) {
+  await openPlace(page, "Personal");
+  await page.getByRole("main").getByRole("button", { name: "Create list" }).click();
+  await page.keyboard.type("Errands");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tab", { name: "Errands" })).toBeVisible();
+  await page.keyboard.press("3");
+}
+async function openSetup(page: Page, item: string) {
+  await page.getByRole("navigation").getByRole("button", { name: "Personal", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: item }).click();
+}
+async function deleteSome(page: Page) {
+  for (const name of ["Reading list", "Home"]) {
+    await page.getByRole("navigation").getByRole("button", { name, exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+  }
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
 }
 async function openLongSpace(page: Page) {
   await choose(page, "Everything about moving");

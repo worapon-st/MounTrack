@@ -1,12 +1,11 @@
 // Drives the real app: Rust, SQLite and the real window. The other browser tests
 // use a fake, so this is the only one that proves data survives a restart.
 // Everything it writes goes to a temporary folder.
-import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { realApp } from "./real-app.mjs";
 
 const run = (command, cwd) => {
   const { status } = spawnSync(command, { cwd, shell: true, stdio: "inherit" });
@@ -15,53 +14,7 @@ const run = (command, cwd) => {
 run("npx vite build --logLevel warn");
 run("cargo build --quiet --features tauri/custom-protocol", "src-tauri");
 
-const exe = join("src-tauri", "target", "debug", process.platform === "win32" ? "workbench.exe" : "workbench");
-const scratch = await mkdtemp(join(tmpdir(), "workbench-e2e-"));
-const running = new Set();
-
-const freePort = () =>
-  new Promise((resolve) => {
-    const server = createServer().listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-
-async function launch(name) {
-  const port = await freePort();
-  const started = performance.now();
-  const child = spawn(exe, {
-    stdio: "ignore",
-    env: {
-      ...process.env,
-      WORKBENCH_DATA_DIR: join(scratch, name),
-      WEBVIEW2_USER_DATA_FOLDER: join(scratch, `${name}-webview`),
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
-    },
-  });
-  running.add(child);
-  const exited = new Promise((resolve) => child.on("exit", (code) => (running.delete(child), resolve(code))));
-
-  let browser;
-  await expect
-    .poll(async () => (browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => null)) !== null, { timeout: 20_000 })
-    .toBe(true);
-  const [context] = browser.contexts();
-  const page = context.pages()[0] ?? (await context.waitForEvent("page"));
-  await expect(page.getByRole("heading").first()).toBeVisible();
-  const isVisible = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("plugin:window|is_visible", { label: "main" }));
-  await expect.poll(isVisible, { timeout: 10_000, intervals: [50] }).toBe(true);
-  const seconds = (performance.now() - started) / 1000;
-
-  const close = async () => {
-    // The window goes away under the click, so the click itself may not report back.
-    await page.getByRole("button", { name: "Close Workbench" }).click({ timeout: 3_000 }).catch(() => undefined);
-    const code = await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 8_000, "still running"))]);
-    expect(code, "the close button should quit the app").toBe(0);
-    await browser.close().catch(() => undefined);
-  };
-  return { page, close, seconds };
-}
+const { folder: scratch, launch, cleanUp } = await realApp("debug");
 
 async function dataSurvivesARestart() {
   const first = await launch("restart");
@@ -126,9 +79,71 @@ async function aLostDatabaseComesBackFromABackup() {
   return "copied on start, damaged, restored in the window";
 }
 
+/** By hand, on the board: cards dragged with the mouse, between columns and inside one, and one moved with the keys. */
+async function theOrderICreatedSurvivesARestart() {
+  const first = await launch("order");
+  const { page } = first;
+  const { keyboard, mouse } = page;
+  await page.getByRole("button", { name: "Create your first space" }).last().click();
+  await keyboard.type("Home");
+  await keyboard.press("Enter");
+  await page.getByRole("main").getByRole("button", { name: "Create list" }).click();
+  await keyboard.type("Garden");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Garden");
+  const titles = ["Dig", "Sow", "Water", "Weed", "Harvest"];
+  for (const title of titles) {
+    await keyboard.press("c");
+    await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+    await keyboard.type(title);
+    await keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: "New task" })).toBeHidden();
+  }
+
+  const columns = (on) =>
+    on.locator("[data-column]").evaluateAll((all) =>
+      all.map((column) =>
+        [...column.querySelectorAll("[data-task]")]
+          .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map((card) => card.querySelector("p")?.textContent),
+      ),
+    );
+  await expect.poll(() => columns(page)).toEqual([titles, [], [], []]);
+
+  const drag = async (title, to) => {
+    const from = await page.locator("[data-task]").filter({ hasText: title }).boundingBox();
+    const goal = await to.boundingBox();
+    await mouse.move(from.x + 40, from.y + from.height / 2);
+    await mouse.down();
+    await mouse.move(from.x + 60, from.y + from.height / 2 + 12, { steps: 4 });
+    await mouse.move(goal.x + 60, goal.y + 6, { steps: 8 });
+    await mouse.up();
+  };
+  await drag("Harvest", page.locator("[data-task]").filter({ hasText: "Sow" }));
+  await expect.poll(() => columns(page)).toEqual([["Dig", "Harvest", "Sow", "Water", "Weed"], [], [], []]);
+  await drag("Water", page.locator("[data-column]").nth(1).locator("[data-cards]"));
+  await expect.poll(async () => (await columns(page))[1]).toEqual(["Water"]);
+  await page.locator("[data-task]").filter({ hasText: "Weed" }).focus();
+  await keyboard.press("Control+ArrowUp");
+  const wanted = [["Dig", "Harvest", "Weed", "Sow"], ["Water"], [], []];
+  await expect.poll(() => columns(page)).toEqual(wanted);
+  await first.close();
+
+  const second = await launch("order");
+  await expect.poll(() => columns(second.page)).toEqual(wanted);
+  await second.page.screenshot({ path: "shots/real-app-board.png" });
+  await second.close();
+  return "dragged and moved cards were in the same places";
+}
+
 let failed = false;
 await Promise.all(
-  [dataSurvivesARestart, aDamagedDatabaseIsExplainedKeptAndRecovered, aLostDatabaseComesBackFromABackup].map(async (scenario) => {
+  [
+    dataSurvivesARestart,
+    theOrderICreatedSurvivesARestart,
+    aDamagedDatabaseIsExplainedKeptAndRecovered,
+    aLostDatabaseComesBackFromABackup,
+  ].map(async (scenario) => {
     try {
       console.log(`pass  ${scenario.name}: ${await scenario()}`);
     } catch (error) {
@@ -137,9 +152,5 @@ await Promise.all(
     }
   }),
 );
-for (const child of running) child.kill();
-await new Promise((resolve) => setTimeout(resolve, 500));
-await rm(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }).catch((error) =>
-  console.log(`Left behind ${scratch}: ${error.message}`),
-);
+await cleanUp();
 process.exit(failed ? 1 : 0);

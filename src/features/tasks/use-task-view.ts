@@ -99,6 +99,8 @@ export function useTaskView(key: string, columns: string[][]): TaskView {
       const column = columns.find((column) => state.current !== null && column.includes(state.current));
       const next = column ? column[column.indexOf(state.current ?? "") + by] : by > 0 ? ids[0] : ids.at(-1);
       if (next) goTo(next, extend ? upTo(next) : {});
+      // The first or the last one. It may not have the focus yet, after a change of view.
+      else if (state.current) goTo(state.current, { anchor: state.anchor });
     },
     side: (by) => {
       const from = columns.findIndex((column) => state.current !== null && column.includes(state.current));

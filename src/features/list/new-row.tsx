@@ -1,19 +1,16 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
-import type { AppError } from "@/api";
 import { listsIn, type Scope } from "@/features/data/workspace";
 import { useShell } from "@/features/shell/shell-context";
+import { useQuickAdd } from "@/features/tasks/use-quick-add";
 import type { Group } from "@/features/views/arrange";
 
 type NewRowProps = { scope: Scope; group: Group; open: boolean; onOpen: () => void; onClose: () => void };
 
 /** Adds tasks at the end of a section, one after another. */
 export function NewRow({ scope, group, open, onOpen, onClose }: NewRowProps) {
-  const { workspace, write } = useShell();
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState<string>();
-  const listId = group.by === "list" ? group.id : listsIn(workspace, scope)[0]?.id;
-  if (!listId) return null;
+  const { workspace } = useShell();
+  const listId = group.by === "list" ? group.id : (listsIn(workspace, scope)[0]?.id ?? "");
+  const { title, error, listName, empty, change, add } = useQuickAdd(group, listId);
 
   if (!open) {
     return (
@@ -31,17 +28,6 @@ export function NewRow({ scope, group, open, onOpen, onClose }: NewRowProps) {
     );
   }
 
-  async function add(listId: string) {
-    if (title.trim() === "") return onClose();
-    try {
-      setTitle("");
-      await write({ kind: "createTask", listId, parentId: null, title, edits: group.edits });
-    } catch (reason) {
-      setTitle(title);
-      setError((reason as AppError).message);
-    }
-  }
-
   return (
     <div role="row" className="flex h-11.5 items-center gap-3 border-b px-3">
       <Plus aria-hidden className="size-4 shrink-0 stroke-[1.75] text-muted-foreground" />
@@ -51,16 +37,13 @@ export function NewRow({ scope, group, open, onOpen, onClose }: NewRowProps) {
           aria-label={`New task in ${group.name}`}
           aria-invalid={error ? true : undefined}
           autoComplete="off"
-          placeholder="What needs doing? Enter adds it"
+          placeholder={scope.kind === "list" || group.by === "list" ? "What needs doing? Enter adds it" : `New task in ${listName}. Enter adds it`}
           value={title}
-          onChange={(event) => {
-            setTitle(event.target.value);
-            setError(undefined);
-          }}
-          onBlur={() => title.trim() === "" && onClose()}
+          onChange={(event) => change(event.target.value)}
+          onBlur={() => empty && onClose()}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
-            if (event.key === "Enter") void add(listId);
+            if (event.key === "Enter") void (empty ? onClose() : add());
             else if (event.key === "Escape") onClose();
             else return;
             event.preventDefault();

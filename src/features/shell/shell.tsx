@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { Toaster } from "@/components/ui/toast";
@@ -100,6 +100,8 @@ function Window({ saveFailed, ...data }: WindowProps) {
   const client = useQueryClient();
   const [writer] = useState(() => createWriter(client));
   const [overlay, setOverlay] = useState<Overlay | null>(null);
+  // `npm run measure` reads this. It is the moment my data is on screen.
+  useEffect(() => void requestAnimationFrame(() => performance.mark("usable")), []);
   const sidebar = useSidebar(data.settings.sidebarCollapsed, (sidebarCollapsed) =>
     data.changeSettings({ sidebarCollapsed }),
   );

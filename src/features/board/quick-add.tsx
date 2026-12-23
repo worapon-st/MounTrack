@@ -1,41 +1,28 @@
 import { Plus } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import type { AppError, Task } from "@/api";
-import { useShell } from "@/features/shell/shell-context";
+import type { Task } from "@/api";
+import { useQuickAdd } from "@/features/tasks/use-quick-add";
 import type { Group } from "@/features/views/arrange";
 
 type QuickAddProps = {
   group: Group;
   /** The list the task goes to. */
   listId: string;
+  /** Whether everything here is in that list, so its name says nothing new. */
+  inOneList: boolean;
   onAdded: (id: Task["id"]) => void;
 };
 
 /** Makes tasks at the end of a column, one after another. */
-export function QuickAdd({ group, listId, onAdded }: QuickAddProps) {
-  const { write } = useShell();
+export function QuickAdd({ group, listId, inOneList, onAdded }: QuickAddProps) {
+  const { title, error, listName, empty, change, clear, add } = useQuickAdd(group, listId, onAdded);
   const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [error, setError] = useState<string>();
   const byKey = useRef(false);
   const errorId = useId();
 
-  async function add() {
-    // The field is free for the next title at once. It gets this one back if the change is refused.
-    setTitle("");
-    try {
-      const { id } = await write({ kind: "createTask", listId, parentId: null, title, edits: group.edits });
-      if (id) onAdded(id);
-    } catch (reason) {
-      setTitle((now) => now || title);
-      setError((reason as AppError).message);
-    }
-  }
-
   function close() {
     setOpen(false);
-    setTitle("");
-    setError(undefined);
+    clear();
   }
 
   if (!open) {
@@ -63,18 +50,15 @@ export function QuickAdd({ group, listId, onAdded }: QuickAddProps) {
         aria-label={`New task in ${group.name}`}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        placeholder="What needs doing?"
+        placeholder={inOneList ? "What needs doing?" : `New task in ${listName}`}
         value={title}
-        onChange={(event) => {
-          setTitle(event.target.value.replaceAll("\n", " "));
-          setError(undefined);
-        }}
-        onBlur={() => title.trim() === "" && close()}
+        onChange={(event) => change(event.target.value)}
+        onBlur={() => empty && close()}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {
             event.preventDefault();
-            if (title.trim() !== "") return void add();
+            if (!empty) return void add();
           } else if (event.key === "Escape") {
             event.preventDefault();
           } else return;

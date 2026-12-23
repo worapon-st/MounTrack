@@ -6,7 +6,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { Segmented } from "@/components/ui/segmented";
 import { ListView } from "@/features/list/list-view";
-import { listsIn, type Scope } from "@/features/data/workspace";
+import { listsIn, tasksIn, type Scope } from "@/features/data/workspace";
 import { isFavourite, placeMenu, toggleFavourite } from "@/features/places/place-menu";
 import { useViewKeys } from "@/features/shortcuts/view-keys";
 import { useShell } from "@/features/shell/shell-context";
@@ -16,6 +16,7 @@ import { moveStep } from "@/features/tasks/move";
 import { useTaskView } from "@/features/tasks/use-task-view";
 import { TaskPanel } from "@/features/task/task-panel";
 import { arrange } from "@/features/views/arrange";
+import { AllFiltered, NoLists } from "@/features/views/empty-view";
 import { useView } from "@/features/views/use-view";
 import { ViewTools } from "@/features/views/view-tools";
 import { useToday } from "@/lib/use-today";
@@ -63,7 +64,10 @@ function Project({ scope }: { scope: Scope }) {
   const [filtering, setFiltering] = useState(false);
   const newTaskList = () => workspace.task.get(view.current ?? "")?.listId ?? listsIn(workspace, scope)[0]?.id ?? null;
   useViewKeys({
-    show,
+    show: (next) => {
+      if (next !== "overview") view.askFocus();
+      show(next);
+    },
     newTaskList,
     ...(layout && {
       filter: () => setFiltering(true),
@@ -77,12 +81,15 @@ function Project({ scope }: { scope: Scope }) {
     }),
   });
 
+  const hidesAll = config.filters.length > 0 && groups.every((group) => group.tasks.length === 0) && tasksIn(workspace, scope).length > 0;
+  const empty = layout && (listsIn(workspace, scope).length === 0 ? <NoLists scope={scope} /> : hidesAll && <AllFiltered scope={scope} layout={layout} />);
+
   const starred = isFavourite(shell, scope);
   const tasks = { scope, groups, config, view, sorted };
   return (
     <>
       <main className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
-        <header className="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 px-6 pt-4 pb-3.5">
+        <header className="flex shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 px-6 pt-4 pb-3.5 @max-2xl:gap-x-2 @max-2xl:px-4.5">
           <h1 title={name} className="min-w-0 truncate text-page">
             {name}
           </h1>
@@ -97,15 +104,16 @@ function Project({ scope }: { scope: Scope }) {
             />
             <Menu label={name} align="start" items={placeMenu(shell, scope)} trigger={<IconButton icon={Ellipsis} size="sm" label="More" />} />
           </div>
-          <Segmented label="View" value={shown} onValueChange={show} options={projectViews} />
+          <Segmented shrinks label="View" value={shown} onValueChange={show} options={projectViews} />
           {layout && <ViewTools scope={scope} layout={layout} filtering={filtering} onFiltering={setFiltering} onShow={show} />}
           <Button variant="primary" onClick={() => setOverlay({ kind: "newTask", listId: newTaskList() })}>
-            <Plus /> New task
+            <Plus /> <span className="@max-4xl:sr-only">New task</span>
           </Button>
         </header>
         {layout === null && <Overview scope={scope} />}
-        {layout === "board" && <Board {...tasks} />}
-        {layout === "list" && (
+        {empty}
+        {!empty && layout === "board" && <Board {...tasks} />}
+        {!empty && layout === "list" && (
           <ListView
             {...tasks}
             folded={folded}

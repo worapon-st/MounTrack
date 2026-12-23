@@ -39,9 +39,10 @@ Create these in Phase 0 and keep this list correct:
 
 - `npm run tauri dev` : run the app
 - `npm run check` : typecheck, lint, Vitest, `cargo fmt`, `cargo clippy`, `cargo test`
-- `npm run e2e` : Playwright against the UI with the fake API. Saves a picture of every screen in `shots/`
-- `npm run e2e:app` : builds the real app and proves data survives a restart, in a temporary folder
-- `npm run seed` : fill a separate development database, `.dev-data/seed`, with 10,000 tasks (only Spaces until Phase 1 adds tasks)
+- `npm run e2e` : Playwright against the UI with the fake API. Saves a picture of every screen in `shots/`. With `E2E_URL=http://localhost:1430` it uses a running `npm run dev:fake` instead of building
+- `npm run e2e:app` : builds the real app and proves data and drag order survive a restart, in a temporary folder
+- `npm run seed` : fill a separate development database, `.dev-data/seed`, with 10,000 tasks
+- `npm run measure` : builds the release app and times it with a copy of that data against section 8 of `SPEC.md`. `-- --no-build` skips the build
 - `npm run types` : regenerate `src/api/types.gen.ts` after changing a Rust type
 - `npm run dev:fake` : the UI alone in a browser at port 1430. Add `?scenario=stress` for hard data
 

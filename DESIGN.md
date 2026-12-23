@@ -101,7 +101,7 @@ Sentence case everywhere. No all-caps labels. Times and durations use tabular nu
 ## 6. Icons
 
 - **Lucide**, 1.75 stroke, 16 to 20px, one colour. No emoji as icons.
-- Status is a ring that fills: To do empty, In progress half, Review three quarters, Done a solid circle with a check. Priority is three bars, red when Urgent. Colour is never the only signal.
+- Status is a ring that fills: To do empty, In progress half, Review three quarters, Done a solid circle with a check, Cancelled a solid muted circle with a cross. The title of a done or cancelled task is struck through. Priority is three bars, red when Urgent. Colour is never the only signal.
 - An icon without a visible label needs a tooltip and an `aria-label`. Main navigation always shows its label, also when collapsed.
 
 ## 7. Space and shape

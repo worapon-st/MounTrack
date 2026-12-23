@@ -1,9 +1,10 @@
-import { FilterX, ListPlus, SquareKanban } from "lucide-react";
+import { FilterX, ListPlus, ListTodo } from "lucide-react";
+import type { Layout } from "@/api";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import type { Scope } from "@/features/data/workspace";
 import { useShell } from "@/features/shell/shell-context";
-import { useView } from "@/features/views/use-view";
+import { useView } from "./use-view";
 
 /** A space or a folder that holds no list has nowhere to put a task. */
 export function NoLists({ scope }: { scope: Scope }) {
@@ -13,7 +14,7 @@ export function NoLists({ scope }: { scope: Scope }) {
   return (
     <div className="px-9 pt-4">
       <EmptyState
-        icon={SquareKanban}
+        icon={ListTodo}
         title="No lists here yet"
         action={
           <Button variant="primary" onClick={create}>
@@ -21,14 +22,14 @@ export function NoLists({ scope }: { scope: Scope }) {
           </Button>
         }
       >
-        Tasks are in lists. Make one, and its tasks show here as cards.
+        Tasks are in lists. Make one, and its tasks show here.
       </EmptyState>
     </div>
   );
 }
 
-export function AllFiltered({ scope }: { scope: Scope }) {
-  const { change } = useView(scope, "board");
+export function AllFiltered({ scope, layout }: { scope: Scope; layout: Layout }) {
+  const { change } = useView(scope, layout);
   return (
     <div className="px-9 pt-4">
       <EmptyState icon={FilterX} title="No task matches the filter" action={<Button onClick={() => change({ filters: [] })}>Clear the filter</Button>}>

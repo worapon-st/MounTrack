@@ -15,7 +15,8 @@
     "check": "node scripts/check.mjs",
     "e2e": "playwright test",
     "e2e:app": "node scripts/e2e-app.mjs",
-    "seed": "node scripts/cargo.mjs run --example seed"
+    "seed": "node scripts/cargo.mjs run --example seed",
+    "measure": "node scripts/measure.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

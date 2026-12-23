@@ -13,6 +13,7 @@ import { QuickAdd } from "./quick-add";
 type ColumnProps = {
   group: Group;
   listId: string;
+  inOneList: boolean;
   workspace: Workspace;
   view: TaskView;
   show: string[];
@@ -32,7 +33,7 @@ type ColumnProps = {
 const GAP = 8;
 
 /** One group of the board. Only the cards on screen exist, so thousands are as quick as ten. */
-export function Column({ group, listId, workspace, view, show, today, lifted, target, sortedBy, emptyText, pointing }: ColumnProps) {
+export function Column({ group, listId, inOneList, workspace, view, show, today, lifted, target, sortedBy, emptyText, pointing }: ColumnProps) {
   const { tasks } = group;
   const { current } = view;
   const section = useRef<HTMLElement>(null);
@@ -131,7 +132,7 @@ export function Column({ group, listId, workspace, view, show, today, lifted, ta
         {target && sortedBy ? (
           <p className="flex min-h-8.5 items-center px-3 text-meta text-muted-foreground">Sorted by {sortedBy}, so it finds its own place.</p>
         ) : (
-          <QuickAdd group={group} listId={listId} onAdded={setAdded} />
+          <QuickAdd group={group} listId={listId} inOneList={inOneList} onAdded={setAdded} />
         )}
       </div>
     </section>
