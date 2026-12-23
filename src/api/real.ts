@@ -44,5 +44,9 @@ export const realApi: Api = {
     minimize: () => getCurrentWindow().minimize(),
     toggleMaximize: () => getCurrentWindow().toggleMaximize(),
     close: () => getCurrentWindow().close(),
+    beforeClose: (work) => {
+      const listening = getCurrentWindow().onCloseRequested(work);
+      return () => void listening.then((stop) => stop());
+    },
   },
 };

@@ -25,6 +25,7 @@ import { Overlays } from "./overlays";
 import { PlannedPage } from "./planned-page";
 import { ShellContext, type Overlay, type Shell as ShellValue } from "./shell-context";
 import { Sidebar } from "./sidebar";
+import { useSaveBeforeClose } from "./use-save-before-close";
 import { WindowButtons } from "./window-buttons";
 
 /** Loads what the window needs, then shows it, or says why it cannot. */
@@ -102,6 +103,7 @@ function Window({ saveFailed, ...data }: WindowProps) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   // `npm run measure` reads this. It is the moment my data is on screen.
   useEffect(() => void requestAnimationFrame(() => performance.mark("usable")), []);
+  useSaveBeforeClose(writer.settled);
   const sidebar = useSidebar(data.settings.sidebarCollapsed, (sidebarCollapsed) =>
     data.changeSettings({ sidebarCollapsed }),
   );

@@ -52,14 +52,17 @@ export async function realApp(build) {
     const usable = await page.evaluate(() => performance.timeOrigin + (performance.getEntriesByName("usable")[0]?.startTime ?? performance.now()));
     const seconds = (usable - started) / 1000;
 
-    const close = async () => {
-      // The window goes away under the click, so the click itself may not report back.
-      await page.getByTitle("Close Workbench").click({ timeout: 3_000 }).catch(() => undefined);
+    const goAway = async (ask) => {
+      // The window goes away under it, so the call itself may not report back.
+      await ask().catch(() => undefined);
       const code = await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 8_000, "still running"))]);
-      expect(code, "the close button should quit the app").toBe(0);
+      expect(code, "closing the window should quit the app").toBe(0);
       await browser.close().catch(() => undefined);
     };
-    return { page, close, seconds };
+    const close = () => goAway(() => page.getByTitle("Close Workbench").click({ timeout: 3_000 }));
+    /** Like Alt+F4 or the taskbar: nothing on the page loses the focus first. */
+    const closeFromOutside = () => goAway(() => page.evaluate(() => void window.__TAURI_INTERNALS__.invoke("plugin:window|close", { label: "main" })));
+    return { page, close, closeFromOutside, seconds };
   }
 
   async function cleanUp() {

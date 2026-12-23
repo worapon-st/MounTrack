@@ -61,6 +61,8 @@ export interface Api {
     minimize(): Promise<void>;
     toggleMaximize(): Promise<void>;
     close(): Promise<void>;
+    /** The window waits for this before it goes, whatever asked it to close. It must not fail. Answers with a way to stop. */
+    beforeClose(work: () => Promise<void>): () => void;
   };
 }
 

@@ -152,6 +152,7 @@ export function createFakeApi(name = "empty"): Api {
       minimize: () => answer(() => undefined),
       toggleMaximize: () => answer(() => undefined),
       close: () => answer(() => undefined),
+      beforeClose: () => () => undefined,
     },
   };
 }

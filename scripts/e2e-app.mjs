@@ -145,8 +145,16 @@ async function theOrderICreatedSurvivesARestart() {
   await second.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
   await expect(second.page.getByRole("textbox", { name: "Description" })).toHaveValue("ขุดดินก่อนฝนตก");
   await second.page.screenshot({ path: "shots/real-app-board.png" });
-  await second.close();
-  return "dragged and moved cards were in the same places";
+  await second.page.getByRole("textbox", { name: "Description" }).click();
+  await second.page.keyboard.press("Control+End");
+  await second.page.keyboard.type(" and then rest");
+  await second.closeFromOutside();
+
+  const third = await launch("order");
+  await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
+  await expect(third.page.getByRole("textbox", { name: "Description" })).toHaveValue("ขุดดินก่อนฝนตก and then rest");
+  await third.close();
+  return "cards were where I put them, and text typed just before closing was saved";
 }
 
 let failed = false;

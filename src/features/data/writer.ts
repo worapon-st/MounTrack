@@ -68,9 +68,16 @@ export function createWriter(client: QueryClient) {
       .catch(complain);
   }
 
+  /** Waits until everything is saved, settings and open tabs included. */
+  async function settled() {
+    do await new Promise((resolve) => setTimeout(resolve, 10));
+    while (waiting > 0 || client.isMutating() > 0);
+  }
+
   return {
     write,
     run,
+    settled,
     undo: () => takeBack(api.undo, "Undid", "Nothing to undo."),
     redo: () => takeBack(api.redo, "Redid", "Nothing to redo."),
   };
