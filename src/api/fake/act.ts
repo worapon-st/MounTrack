@@ -1,6 +1,7 @@
 import { bySortKey, keyAfter, nearestStatus, predict, statusesOf } from "../predict";
 import type { Action, AppError, DocEdit, ItemRef, LogAction, ProjectEdit, Structure, Task, TaskEdit } from "../types.gen";
 import { nextId, nextKey, plainProject, type World } from "./build";
+import { refuseCircles } from "./circles";
 import { actOnDoc } from "./docs";
 import { finishRepeats } from "./repeat";
 import { actOnTime, stopHidden, withTime } from "./time";
@@ -122,6 +123,7 @@ function run(world: World, action: Action): Outcome {
         createdAt: at,
         updatedAt: at,
         tags: [],
+        blockedBy: [],
         fields: {},
         checklistDone: 0,
         checklistTotal: 0,
@@ -137,6 +139,7 @@ function run(world: World, action: Action): Outcome {
         if (edit.set === "title") return { ...edit, to: clean(edit.to, "Give the task a title.") };
         return edit.set === "addTag" ? { ...edit, to: tagName(edit.to) } : edit;
       });
+      refuseCircles(world.tasks, action.ids, edits, refuse);
       const next: World = { ...from, ...predict(from, { ...action, edits }) };
       if (action.edits.some((edit) => edit.set === "repeat" && edit.to) && next.tasks.some((task) => task.repeat && task.parentId)) {
         refuse("A subtask comes back with its task. Set the repeat there.");

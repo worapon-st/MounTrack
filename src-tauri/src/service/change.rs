@@ -314,6 +314,8 @@ impl Change<'_> {
                     ),
                     // A task lists its tags by name and its choices in the order of the options.
                     LogAction::Update => matches!(kind, ItemKind::Tag | ItemKind::FieldOption),
+                    // Tasks may have waited for one that is gone for good.
+                    LogAction::Purge => true,
                     _ => false,
                 };
                 if shows_on_tasks {

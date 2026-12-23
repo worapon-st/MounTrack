@@ -206,6 +206,16 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
         tracked.insert(task, seconds);
     }
 
+    let mut blockers: HashMap<String, Vec<String>> = HashMap::new();
+    let mut query = conn.prepare_cached(&format!(
+        "SELECT blocked_id, blocker_id FROM dependency {} ORDER BY blocker_id",
+        some("blocked_id")
+    ))?;
+    for row in query.query_map([&ids], |row| Ok((row.get::<_, String>(0)?, row.get(1)?)))? {
+        let (task, blocker) = row?;
+        blockers.entry(task).or_default().push(blocker);
+    }
+
     let mut query = conn.prepare_cached(&format!(
         "SELECT id, list_id, parent_id, title, status_id, priority, start_date, due_date, due_time, estimate_minutes,
                 sort_key, created_at, updated_at
@@ -231,6 +241,7 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
             tracked_seconds: tracked.remove(&id).unwrap_or_default(),
             repeat: repeats.remove(&id),
             tags: tags.remove(&id).unwrap_or_default(),
+            blocked_by: blockers.remove(&id).unwrap_or_default(),
             fields: fields.remove(&id).unwrap_or_default(),
             checklist_done,
             checklist_total,

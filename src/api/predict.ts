@@ -220,6 +220,10 @@ function editTask(
       return { ...task, tags: addTag(structure, task.tags, edit.to) };
     case "removeTag":
       return { ...task, tags: task.tags.filter((id) => id !== edit.to) };
+    case "addBlocker":
+      return edit.to === task.id || task.blockedBy.includes(edit.to) ? task : { ...task, blockedBy: [...task.blockedBy, edit.to] };
+    case "removeBlocker":
+      return { ...task, blockedBy: task.blockedBy.filter((id) => id !== edit.to) };
     case "list": {
       if (task.listId === edit.to) return task;
       const status = nearestStatus(statusesOf(structure, edit.to), statuses.get(task.statusId));

@@ -206,6 +206,8 @@ pub struct Task {
     pub updated_at: String,
     /// Tag ids.
     pub tags: Vec<String>,
+    /// The ids of the tasks it waits for. One of them can be in Trash.
+    pub blocked_by: Vec<String>,
     /// Custom field values by field id.
     pub fields: BTreeMap<String, FieldValue>,
     pub checklist_done: u32,

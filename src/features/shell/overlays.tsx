@@ -19,6 +19,8 @@ const propertyNames: Record<Property, string> = {
   repeat: "Repeat",
   estimate: "Time estimate",
   tags: "Tags",
+  blockedBy: "Blocked by",
+  blocks: "Blocks",
   list: "Move to a list",
 };
 

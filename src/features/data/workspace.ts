@@ -22,6 +22,8 @@ export interface Workspace {
   docsIn: ReadonlyMap<string, Doc[]>;
   /** Subtasks in order, by the id of their task. */
   subtasks: ReadonlyMap<string, Task[]>;
+  /** The tasks that wait for a task, by its id. */
+  waiting: ReadonlyMap<string, Task[]>;
   /** The statuses a list uses, in order. */
   statusesOf: (listId: string) => Status[];
   /** How full the ring of each active status is. */
@@ -34,6 +36,11 @@ export function buildWorkspace(structure: Structure, loaded: Task[]): Workspace 
   const subtasks = new Map<string, Task[]>();
   for (const task of tasks) {
     if (task.parentId) subtasks.set(task.parentId, [...(subtasks.get(task.parentId) ?? []), task]);
+  }
+
+  const waiting = new Map<string, Task[]>();
+  for (const task of tasks) {
+    for (const id of task.blockedBy) waiting.set(id, [...(waiting.get(id) ?? []), task]);
   }
 
   const docsIn = new Map<string, Doc[]>();
@@ -60,6 +67,7 @@ export function buildWorkspace(structure: Structure, loaded: Task[]): Workspace 
     doc: byId(structure.docs),
     docsIn,
     subtasks,
+    waiting,
     statusesOf: (listId) => statuses.get(listId) ?? statuses.get(list.get(listId)?.spaceId ?? "") ?? [],
     step: activeSteps(structure.statuses),
   };

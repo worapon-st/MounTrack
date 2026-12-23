@@ -37,14 +37,17 @@ function demo(world: World) {
 
   const palette = make.task(list, "Design the command palette", 0, {
     priority: "high",
+    startDate: day(2),
     dueDate: day(3),
+    estimateMinutes: 120,
     tags: [ux],
     fields: { [effort.id]: [effort.options[1]?.id ?? ""] },
   });
-  const guide = make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", dueDate: day(6), tags: [docs] });
-  const exporting = make.task(list, "Export docs to Markdown", 0, { priority: "low", dueDate: day(9) });
+  const guide = make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", startDate: day(4), dueDate: day(6), estimateMinutes: 60, tags: [docs] });
+  const exporting = make.task(list, "Export docs to Markdown", 0, { priority: "low", startDate: day(7), dueDate: day(9), estimateMinutes: 180 });
   const migrations = make.task(list, "Write SQLite migrations", 1, {
     priority: "urgent",
+    startDate: day(-2),
     dueDate: day(0),
     estimateMinutes: 240,
     tags: [database],
@@ -54,10 +57,13 @@ function demo(world: World) {
   for (const [title, status] of [["Spaces, folders and lists", 3], ["Tasks and statuses", 3], ["Custom field values", 0], ["Activity log", 0]] as const) {
     make.task(list, title, status, { parentId: migrations.id });
   }
-  const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), estimateMinutes: 480, tags: [ux] });
-  const editor = make.task(list, "Choose the doc editor", 2, { priority: "normal", dueDate: day(-4), estimateMinutes: 120 });
-  make.task(list, "Set up the Tauri project", 3, { priority: "high" });
-  const spec = make.task(list, "Write the product spec", 3, { priority: "normal" });
+  const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", startDate: day(-2), dueDate: day(-1), estimateMinutes: 480, tags: [ux] });
+  const editor = make.task(list, "Choose the doc editor", 2, { priority: "normal", startDate: day(-5), dueDate: day(-4), estimateMinutes: 120 });
+  const setup = make.task(list, "Set up the Tauri project", 3, { priority: "high", startDate: day(-6), dueDate: day(-5) });
+  const spec = make.task(list, "Write the product spec", 3, { priority: "normal", startDate: day(-8), dueDate: day(-7) });
+  setup.blockedBy = [spec.id];
+  exporting.blockedBy = [editor.id];
+  palette.blockedBy = [migrations.id];
 
   const solder = make.task(bench, "Solder the bench power supply", 1, { priority: "normal", dueDate: day(1) });
   make.step(solder, "Order the regulator", true);
@@ -160,10 +166,11 @@ function stress(world: World) {
   const link = make.field(first, "Link", "url");
   const priorities: Priority[] = ["urgent", "high", "normal", "low", "none"];
   for (const [target, count] of [[list, 40], [many, 600]] as const) {
+    let previous = "";
     for (let i = 0; i < count; i++) {
       const task = make.task(target, i % 7 === 0 ? LONG : i % 5 === 0 ? THAI : `Task ${i + 1}`, i % 4, {
         priority: priorities[i % 5] ?? "none",
-        startDate: i % 3 === 0 ? day(-3) : null,
+        startDate: i % 3 === 0 ? day((i % 30) - 9) : null,
         dueDate: i % 4 === 3 ? null : day((i % 30) - 6),
         dueTime: i % 8 === 0 ? "17:30" : null,
         estimateMinutes: i % 6 === 0 ? 95 : null,
@@ -177,6 +184,8 @@ function stress(world: World) {
         },
         description: `${LONG}\n\n${THAI}`,
       });
+      if (i % 5 === 1) task.blockedBy = [previous];
+      previous = task.id;
       if (i % 7 === 0) {
         for (let n = 1; n <= 12; n++) make.task(target, n % 3 ? `Subtask ${n}` : LONG, n % 4, { parentId: task.id });
         for (let n = 1; n <= 9; n++) make.step(task, n % 4 ? `Step ${n}` : THAI, n % 2 === 0);

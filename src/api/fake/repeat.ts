@@ -42,6 +42,7 @@ function copy(world: World, task: Task, days: number, more: Partial<Task>): [Wor
     statusId: (set.find((status) => status.category === "notStarted") ?? set[0])?.id ?? task.statusId,
     startDate: shift(task.startDate),
     dueDate: shift(task.dueDate),
+    blockedBy: [],
     checklistDone: 0,
     trackedSeconds: 0,
     sortKey: nextKey(),

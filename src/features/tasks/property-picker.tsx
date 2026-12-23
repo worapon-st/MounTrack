@@ -1,6 +1,7 @@
 import type { Task, TaskEdit } from "@/api";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useShell, type Property } from "@/features/shell/shell-context";
+import { DependencyPicker } from "./dependency-picker";
 import { CategoryOptions, EstimateField, ListOptions, PriorityOptions, StatusOptions, TagOptions } from "./options";
 import { RepeatPicker } from "./repeat-picker";
 
@@ -69,6 +70,9 @@ export function PropertyPicker({ property, ids, onDone }: PropertyPickerProps) {
           onRemove={(to) => edit({ set: "removeTag", to })}
         />
       );
+    case "blockedBy":
+    case "blocks":
+      return <DependencyPicker tasks={tasks} direction={property} />;
     case "list":
       return <ListOptions workspace={workspace} value={shared((task) => task.listId)} onPick={(to) => pick({ set: "list", to })} />;
   }

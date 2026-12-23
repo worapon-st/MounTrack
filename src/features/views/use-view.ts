@@ -7,10 +7,13 @@ const forList: ViewConfig = { filters: [], sort: null, group: "status", show };
 const forMore: ViewConfig = { ...forList, show: [...show, "list"] };
 // A calendar has no groups, and the day says when it is due.
 const forCalendar: ViewConfig = { filters: [], sort: null, group: null, show: ["priority", "steps", "estimate"] };
+// On a timeline the bar says when.
+const forTimeline: ViewConfig = { filters: [], sort: null, group: null, show: ["estimate"] };
 
 /** What a view shows until I change it. Always the same object, so nothing is arranged again for it. */
 export function defaultConfig(scope: Scope, layout: Layout) {
   if (layout === "calendar") return forCalendar;
+  if (layout === "timeline") return forTimeline;
   return scope.kind === "list" ? forList : forMore;
 }
 

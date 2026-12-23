@@ -71,7 +71,7 @@ fn rule(dice: &mut Dice) -> RepeatRule {
 
 fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<TaskEdit> {
     let ids: Vec<String> = tasks.iter().map(|t| t.id.clone()).collect();
-    Some(match dice.roll(17) {
+    Some(match dice.roll(20) {
         0 => TaskEdit::Title(format!("Title {}", dice.roll(999))),
         1 => TaskEdit::Description(format!("Text {}", dice.roll(999))),
         2 => TaskEdit::Status(dice.pick(&structure.statuses)?.id.clone()),
@@ -91,6 +91,11 @@ fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<T
         13 => TaskEdit::Repeat((dice.roll(4) > 0).then(|| rule(dice))),
         14 => TaskEdit::Category(StatusCategory::Done),
         15 => TaskEdit::Shift(dice.roll(41) as i32 - 20),
+        16 | 17 => TaskEdit::AddBlocker(dice.pick(&ids)?.clone()),
+        18 => {
+            let task = dice.pick(tasks)?;
+            TaskEdit::RemoveBlocker(dice.pick(&task.blocked_by)?.clone())
+        }
         _ => TaskEdit::After(dice.maybe(&ids)),
     })
 }
@@ -289,6 +294,7 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("field_value", "task_id || field_id"),
         ("field_choice", "task_id || option_id"),
         ("recurrence", "task_id"),
+        ("dependency", "blocked_id || blocker_id"),
     ];
     let mut rows = BTreeMap::new();
     for (table, key) in tables {
@@ -410,7 +416,7 @@ fn same(now: &BTreeMap<String, String>, then: &BTreeMap<String, String>, when: &
     }
     for (key, row) in now {
         let known = then.contains_key(key);
-        let link = ["item_tag", "field_value", "field_choice", "recurrence", "link", "search"]
+        let link = ["item_tag", "dependency", "field_value", "field_choice", "recurrence", "link", "search"]
             .iter()
             .any(|table| key.starts_with(table));
         assert!(

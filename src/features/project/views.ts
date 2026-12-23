@@ -1,4 +1,4 @@
-import { Box, CalendarDays, List, SquareKanban, type LucideIcon } from "lucide-react";
+import { Box, CalendarDays, ChartGantt, List, SquareKanban, type LucideIcon } from "lucide-react";
 import type { Layout } from "@/api";
 
 export type ProjectView = "overview" | Layout;
@@ -9,4 +9,5 @@ export const projectViews: readonly { value: ProjectView; label: string; icon: L
   { value: "board", label: "Board", icon: SquareKanban },
   { value: "list", label: "List", icon: List },
   { value: "calendar", label: "Calendar", icon: CalendarDays },
+  { value: "timeline", label: "Timeline", icon: ChartGantt },
 ];

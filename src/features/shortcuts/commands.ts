@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDot,
+  CircleSlash2,
   Eraser,
   FilePlus2,
   Filter,
@@ -36,6 +37,7 @@ import {
   Sun,
   Trash2,
   Undo2,
+  Waypoints,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -91,8 +93,8 @@ function taskCommands(shell: Shell): AppCommand[] {
       if (ids.length > 0) act(ids);
     },
   });
-  const pick = (property: Property, title: string, icon: LucideIcon, code: string) =>
-    task(property, title, icon, [key(code)], (ids) => shell.setOverlay({ kind: "pick", property, ids }));
+  const pick = (property: Property, title: string, icon: LucideIcon, code: string, held?: Partial<Shortcut>) =>
+    task(property, title, icon, [key(code, undefined, held)], (ids) => shell.setOverlay({ kind: "pick", property, ids }));
   const move = (id: string, title: string, icon: LucideIcon, act: (keys: ViewKeys) => void, ...shortcuts: Shortcut[]): AppCommand => ({
     id,
     title,
@@ -109,6 +111,8 @@ function taskCommands(shell: Shell): AppCommand[] {
     pick("due", "Set due date", Calendar, "KeyD"),
     pick("repeat", "Repeat", Repeat, "KeyR"),
     pick("tags", "Set tags", Hash, "KeyT"),
+    pick("blockedBy", "Set what it is blocked by", CircleSlash2, "KeyB"),
+    pick("blocks", "Set what it blocks", Waypoints, "KeyB", shift),
     pick("list", "Move to another list", FolderInput, "KeyM"),
     {
       ...task("timer", "Start or stop the timer", Timer, [key("KeyW")], () => undefined),
@@ -139,6 +143,8 @@ function taskCommands(shell: Shell): AppCommand[] {
     move("move-up", "Move the task up", ArrowUpToLine, (keys) => keys.move?.("up"), key("ArrowUp", "↑", mod)),
     move("move-right", "Move the task to the next column", ArrowRightToLine, (keys) => keys.move?.("right"), key("ArrowRight", "→", mod)),
     move("move-left", "Move the task to the previous column", ArrowLeftToLine, (keys) => keys.move?.("left"), key("ArrowLeft", "←", mod)),
+    move("longer", "End a day later", ArrowRightToLine, (keys) => keys.stretch?.(1), key("ArrowRight", "→", { ...mod, ...shift })),
+    move("shorter", "End a day earlier", ArrowLeftToLine, (keys) => keys.stretch?.(-1), key("ArrowLeft", "←", { ...mod, ...shift })),
     move("clear", "Close the panel or clear the selection", Eraser, (keys) => keys.clear?.(), key("Escape", "Esc")),
   ];
 }

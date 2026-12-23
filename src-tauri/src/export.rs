@@ -212,6 +212,12 @@ impl Book<'_> {
             "parent",
             parent.and_then(|parent| self.names.link(&parent.id, &parent.title, "|")),
         );
+        let blockers = task.blocked_by.iter().filter_map(|id| self.tasks.iter().find(|task| task.id == *id));
+        property(
+            &mut out,
+            "blocked_by",
+            blockers.filter_map(|task| self.names.link(&task.id, &task.title, "|")).collect::<Vec<_>>(),
+        );
         for field in &self.structure.fields {
             let value = match task.fields.get(&field.id) {
                 Some(FieldValue::Choices(ids)) => {

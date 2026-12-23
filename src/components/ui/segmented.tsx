@@ -34,6 +34,8 @@ export function Segmented<T extends string>({ label, value, onValueChange, optio
         <ToggleGroup.Item
           key={option}
           value={option}
+          // After a click with the mouse the focus would keep keys such as Page Down, which belong to the screen.
+          onClick={(event) => event.detail > 0 && event.currentTarget.blur()}
           className={cn(
             "group/segment relative flex h-7.5 min-w-20 items-center justify-center gap-2 rounded-md px-3 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground data-[state=on]:text-foreground",
             shrinks && "@max-2xl:min-w-10",

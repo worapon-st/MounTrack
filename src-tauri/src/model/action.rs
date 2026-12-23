@@ -170,6 +170,9 @@ pub enum TaskEdit {
     AddTag(String),
     /// By id.
     RemoveTag(String),
+    /// This task waits for another one, by id. A circle is refused.
+    AddBlocker(String),
+    RemoveBlocker(String),
     List(String),
     #[serde(rename_all = "camelCase")]
     Field {

@@ -114,6 +114,7 @@ export function builder(world: World) {
         createdAt: at,
         updatedAt: at,
         tags: [],
+        blockedBy: [],
         fields: {},
         checklistDone: 0,
         checklistTotal: 0,

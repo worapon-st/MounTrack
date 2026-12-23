@@ -2,6 +2,7 @@
 //! come through here, so validation, the transaction and the activity entry
 //! cannot be skipped.
 
+mod blockers;
 mod change;
 mod check;
 mod docs;

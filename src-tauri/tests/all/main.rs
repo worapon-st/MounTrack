@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod backup;
+mod blockers;
 mod common;
 mod docs;
 mod fields;

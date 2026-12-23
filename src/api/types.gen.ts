@@ -143,6 +143,10 @@ trackedSeconds: number, repeat: Repeat | null, sortKey: string, createdAt: strin
  */
 tags: Array<string>, 
 /**
+ * The ids of the tasks it waits for. One of them can be in Trash.
+ */
+blockedBy: Array<string>, 
+/**
  * Custom field values by field id.
  */
 fields: { [key in string]: FieldValue }, checklistDone: number, checklistTotal: number, };
@@ -161,7 +165,7 @@ export type TrashItem = { item: ItemRef, name: string,
  */
 place: string, deletedAt: string, };
 
-export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "shift", "to": number } | { "set": "estimate", "to": number | null } | { "set": "repeat", "to": RepeatRule | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
+export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "shift", "to": number } | { "set": "estimate", "to": number | null } | { "set": "repeat", "to": RepeatRule | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "addBlocker", "to": string } | { "set": "removeBlocker", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 

@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { Board } from "@/features/board/board";
 import { CalendarView } from "@/features/calendar/calendar-view";
 import { useCalendar } from "@/features/calendar/use-calendar";
+import { TimelineView } from "@/features/timeline/timeline-view";
+import { useTimeline } from "@/features/timeline/use-timeline";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
@@ -58,12 +60,19 @@ function Project({ scope }: { scope: Scope }) {
 
   /** Sections of the list that are folded away. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const timeline = useTimeline(scope.id, layout === "timeline" ? groups : noGroups, folded, sorted);
   const columns = useMemo(
     () => groups.filter((group) => layout === "board" || !folded.has(group.id)).map((group) => group.tasks.map((task) => task.id)),
     [groups, layout, folded],
   );
   const listColumns = useMemo(() => (layout === "list" ? [columns.flat()] : columns), [layout, columns]);
-  const view = useTaskView(scope.id, layout === "calendar" ? calendar.columns : listColumns);
+  const view = useTaskView(scope.id, layout === "calendar" ? calendar.columns : layout === "timeline" ? timeline.columns : listColumns);
+
+  const fold = (id: string) => {
+    const next = new Set(folded);
+    if (!next.delete(id)) next.add(id);
+    setFolded(next);
+  };
 
   const [filtering, setFiltering] = useState(false);
   const newTaskList = () => workspace.task.get(view.current ?? "")?.listId ?? listsIn(workspace, scope)[0]?.id ?? null;
@@ -78,9 +87,21 @@ function Project({ scope }: { scope: Scope }) {
       move: (to) => {
         const ids = view.current ? view.together(view.current) : [];
         const action =
-          layout === "calendar" ? calendar.step(workspace.task.get(view.current ?? ""), ids, to) : moveStep(groups, ids, to, sorted);
+          layout === "calendar"
+            ? calendar.step(workspace.task.get(view.current ?? ""), ids, to)
+            : layout === "timeline"
+              ? timeline.step(ids, to)
+              : moveStep(groups, ids, to, sorted);
         if (!action) return;
         if (layout !== "calendar") view.askFocus();
+        run(action);
+      },
+    }),
+    ...(layout === "timeline" && {
+      stretch: (by) => {
+        const action = timeline.stretch(workspace.task.get(view.current ?? ""), by);
+        if (!action) return;
+        view.askFocus();
         run(action);
       },
     }),
@@ -124,14 +145,11 @@ function Project({ scope }: { scope: Scope }) {
           <ListView
             {...tasks}
             folded={folded}
-            onFold={(id) => {
-              const next = new Set(folded);
-              if (!next.delete(id)) next.add(id);
-              setFolded(next);
-            }}
+            onFold={fold}
           />
         )}
         {!empty && layout === "calendar" && <CalendarView calendar={calendar} config={config} view={view} newTaskList={newTaskList} />}
+        {!empty && layout === "timeline" && <TimelineView key={scope.id} timeline={timeline} config={config} view={view} folded={folded} onFold={fold} />}
         {layout && view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}
       </main>
       {view.panel && workspace.task.has(view.panel) && (

@@ -17,6 +17,8 @@ export interface ViewKeys {
   now?: () => void;
   /** Moves the task itself. */
   move?: (to: "up" | "down" | "left" | "right") => void;
+  /** Makes the task end a day later or earlier. */
+  stretch?: (by: 1 | -1) => void;
   /** Opens the task beside the view, or in its own tab. */
   open?: (inTab: boolean) => void;
   /** Changes the title in place, where the view can. */

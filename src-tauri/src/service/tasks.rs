@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::change::{Change, Row, gone, row, word};
 use super::places::{check_dates, checked_day};
-use super::{check, fields, order, repeat, statuses, tags, time};
+use super::{blockers, check, fields, order, repeat, statuses, tags, time};
 use crate::day::Day;
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, Status, StatusCategory, TaskEdit};
@@ -149,6 +149,8 @@ fn edit_one(change: &Change, id: &str, edits: &[TaskEdit]) -> Result<()> {
             }
             TaskEdit::AddTag(name) => tags::add(change, &item(), name)?,
             TaskEdit::RemoveTag(tag) => tags::remove(change, &item(), tag)?,
+            TaskEdit::AddBlocker(blocker) => blockers::add(change, id, blocker)?,
+            TaskEdit::RemoveBlocker(blocker) => blockers::remove(change, id, blocker)?,
             TaskEdit::Field { id: field, value } => fields::set(change, id, field, value.as_ref())?,
             // Done before all else: the list decides which statuses and fields there are.
             TaskEdit::List(_) => {}

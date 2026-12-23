@@ -4,7 +4,7 @@ import type { Workspace } from "@/features/data/workspace";
 import type { Writer } from "@/features/data/writer";
 
 /** What a task key such as S or D asks for. */
-export type Property = "status" | "priority" | "start" | "due" | "repeat" | "estimate" | "tags" | "list";
+export type Property = "status" | "priority" | "start" | "due" | "repeat" | "estimate" | "tags" | "blockedBy" | "blocks" | "list";
 
 /** At most one of these is open, so they cannot stack. */
 export type Overlay =

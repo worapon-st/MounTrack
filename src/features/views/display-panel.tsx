@@ -42,7 +42,7 @@ export function DisplayPanel({ config, properties, layout, onChange }: DisplayPa
             autoFocus={layout === "calendar"}
             className="min-w-0 flex-1"
             value={sort?.by ?? ""}
-            options={[{ value: "", label: "My own order" }, ...properties.map(({ by, name }) => ({ value: by, label: name }))]}
+            options={[{ value: "", label: layout === "timeline" ? "When it starts" : "My own order" }, ...properties.map(({ by, name }) => ({ value: by, label: name }))]}
             onValueChange={(by) => onChange({ sort: by ? { by, descending: sort?.descending ?? false } : null })}
           />
           {sort && (
@@ -62,7 +62,7 @@ export function DisplayPanel({ config, properties, layout, onChange }: DisplayPa
         </p>
         <div className="grid grid-cols-2 gap-x-3">
           {properties
-            .filter(({ by }) => by !== "title" && by !== group)
+            .filter(({ by }) => by !== "title" && by !== group && !(layout === "timeline" && (by === "start" || by === "due")))
             .map(({ by, name }) => (
               <Checkbox
                 plain
