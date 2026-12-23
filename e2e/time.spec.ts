@@ -88,6 +88,8 @@ test("time is added by hand, corrected and deleted", async ({ page }) => {
 });
 
 test("Today shows seven days, and the week page adds them up", async ({ page }) => {
+  // The sample data counts back from now, so shortly after midnight it falls on other days.
+  await page.clock.install({ time: new Date().setHours(14, 0, 0, 0) });
   await page.goto("/?scenario=demo");
   const today = page.getByRole("region", { name: "Time tracked" });
   await expect(today.getByRole("button", { name: /in 7 days/ })).toHaveText(/^9h 5\dm in 7 days$/);

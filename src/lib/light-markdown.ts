@@ -1,4 +1,5 @@
 import { hashtag, isTagName } from "./hashtags";
+import type { LinkKind, LinkTarget } from "./links";
 
 /**
  * Markdown as people use it in short notes, as plain data. Docs have the real
@@ -10,6 +11,7 @@ export type Inline =
   | { kind: "code"; text: string }
   | { kind: "tag"; name: string }
   | { kind: "link"; url: string; text: string }
+  | { kind: "item"; target: LinkTarget }
   | { kind: "bold" | "italic" | "strike"; inside: Inline[] };
 
 export type Block =
@@ -21,6 +23,7 @@ export type Block =
 
 const patterns: { kind: Exclude<Inline["kind"], "text">; test: RegExp }[] = [
   { kind: "code", test: /`([^`\n]+)`/g },
+  { kind: "item", test: /!?\[\[(task|doc|list):([A-Za-z0-9-]+)\\?\|([^\n]*?)\]\]/g },
   { kind: "link", test: /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g },
   { kind: "link", test: /https?:\/\/[^\s<>]*[^\s<>.,:;!?'")\]]/g },
   { kind: "bold", test: /\*\*(?=\S)([^\n]+?)(?<=\S)\*\*(?!\*)/g },
@@ -54,7 +57,8 @@ export function readInline(text: string, inside = false): Inline[] {
     const { kind, match } = first;
     const [whole, one = whole, two] = match;
     if (match.index > at) found.push({ kind: "text", text: text.slice(at, match.index) });
-    if (kind === "code") found.push({ kind, text: one });
+    if (kind === "item") found.push({ kind, target: { kind: one as LinkKind, id: two ?? "", label: match[3] ?? "" } });
+    else if (kind === "code") found.push({ kind, text: one });
     else if (kind === "tag") found.push({ kind, name: one });
     else if (kind === "link") found.push({ kind, text: one, url: two ?? whole });
     else if (kind !== "text") found.push({ kind, inside: readInline(one, true) });
@@ -112,7 +116,7 @@ export function readBlocks(text: string): Block[] {
 }
 
 const words = (inside: Inline[], tags: boolean): string =>
-  inside.map((part) => ("inside" in part ? words(part.inside, tags) : part.kind === "tag" ? (tags ? `#${part.name}` : "") : part.text)).join("");
+  inside.map((part) => ("inside" in part ? words(part.inside, tags) : part.kind === "item" ? part.target.label : part.kind === "tag" ? (tags ? `#${part.name}` : "") : part.text)).join("");
 
 /** One line of a text without the signs that only say how it looks. */
 export const plainLine = (line: string, tags = true) =>

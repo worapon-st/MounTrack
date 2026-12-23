@@ -37,7 +37,7 @@ export function Toaster() {
   const current = useSyncExternalStore(subscribe, () => shown);
   const failed = current?.tone === "error";
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center">
+    <div className="pointer-events-none fixed inset-x-4 bottom-6 z-50 [body:has([data-agent-bar])_&]:bottom-23 flex justify-center">
       {/* Always there, because screen readers only announce changes inside a region they know. */}
       <div role="status" aria-live="polite">
         {current && !failed && <Message key={current.id} {...current} />}

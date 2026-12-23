@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { api, type ItemRef, type MessageQuery } from "@/api";
+import { api, type AiModel, type AiPlace, type ItemRef, type MessageQuery } from "@/api";
 import { addDays, startOf } from "@/lib/calendar";
 
 // All tasks are kept in memory, so views open and filter without asking again.
@@ -39,3 +39,16 @@ export const messagesQuery = (wanted: MessageQuery) =>
 export function useTaskDetail(id: string) {
   return useQuery(taskQuery(id));
 }
+
+export const conversationsQuery = queryOptions({ queryKey: ["conversations"], queryFn: api.ai.conversations });
+export const runsQuery = (conversation: string | null, limit: number) =>
+  queryOptions({ queryKey: ["runs", conversation, limit], queryFn: () => api.ai.runs({ conversation, limit }) });
+/** The last few runs of all conversations, with every one that is not finished. */
+export const recentRunsQuery = runsQuery(null, 3);
+/** What the agent suggests and I did not decide about. */
+export const waitingQuery = queryOptions({ queryKey: ["suggestions", "waiting"], queryFn: () => api.ai.suggestions({ kind: "waiting" }) });
+export const suggestionsQuery = (runs: string[]) =>
+  queryOptions({ queryKey: ["suggestions", runs], queryFn: () => api.ai.suggestions({ kind: "runs", of: runs }), enabled: runs.length > 0 });
+/** Where the chosen model runs. This asks nothing over the network. */
+export const serverQuery = (place: AiPlace, model: AiModel) =>
+  queryOptions({ queryKey: ["server", place, model], queryFn: () => api.ai.server(place, model) });

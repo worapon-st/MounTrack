@@ -7,6 +7,8 @@ export interface ViewKeys {
   newTaskList?: () => string | null;
   /** The selected tasks, or else the one in focus. */
   targets?: () => string[];
+  /** Only the selected tasks. */
+  selected?: () => string[];
   /** To the next or the previous task. Extending adds it to the selection. */
   step?: (by: 1 | -1, extend: boolean) => void;
   /** To the column on the side. */

@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { Toaster } from "@/components/ui/toast";
+import { AgentProvider } from "@/features/agent/agent-context";
+import { AgentPanel } from "@/features/agent/agent-panel";
 import { BackupList } from "@/features/backups/backup-list";
 import { useCaptureWindow } from "@/features/capture/use-capture-window";
 import { ChatPage } from "@/features/chat/chat-page";
@@ -128,27 +130,30 @@ function Window({ saveFailed, ...data }: WindowProps) {
 
   return (
     <ShellContext value={shell}>
-      <div className="flex h-full">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TabStrip />
-          {saveFailed && (
-            <p role="alert" className="mr-2 mb-2 rounded-lg border bg-background px-4 py-2.5 text-destructive">
-              Your open tabs and settings are not being saved. Check that the disk has free space.
-            </p>
-          )}
-          <div
-            key={target.kind === "doc" ? "docs" : tabKey(target)}
-            role="tabpanel"
-            aria-label={labelOf(target, shell.workspace)}
-            className="flex min-h-0 flex-1 gap-2 pr-2 pb-2"
-          >
-            <View target={target} />
+      <AgentProvider>
+        <div className="flex h-full">
+          <Sidebar />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TabStrip />
+            {saveFailed && (
+              <p role="alert" className="mr-2 mb-2 rounded-lg border bg-background px-4 py-2.5 text-destructive">
+                Your open tabs and settings are not being saved. Check that the disk has free space.
+              </p>
+            )}
+            <div
+              key={target.kind === "doc" ? "docs" : tabKey(target)}
+              role="tabpanel"
+              aria-label={labelOf(target, shell.workspace)}
+              className="flex min-h-0 flex-1 gap-2 pr-2 pb-2 [&>aside]:order-2"
+            >
+              <View target={target} />
+              <AgentPanel />
+            </div>
           </div>
         </div>
-      </div>
-      <Overlays commands={commands} />
-      <Toaster />
+        <Overlays commands={commands} />
+        <Toaster />
+      </AgentProvider>
     </ShellContext>
   );
 }

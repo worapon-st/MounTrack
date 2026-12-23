@@ -16,6 +16,7 @@ import { useWidth } from "@/lib/use-width";
 import { during } from "./bar";
 import { dayWidth, marks, rangeOf, resize, setStretch, stretchOf, type Box } from "./days";
 import { Lines } from "./lines";
+import { GhostTimelineRow, SuggestedStretch } from "./suggested-rows";
 import { TimelineBar } from "./timeline-bar";
 import { TimelineHeader } from "./timeline-header";
 import { TimelineRow } from "./timeline-row";
@@ -30,7 +31,7 @@ type TimelineViewProps = Pick<TasksProps, "config" | "view"> & {
 };
 
 const HEADER = 52;
-const heights = { group: 44, task: 46 };
+const heights = { group: 44, task: 46, ghost: 46 };
 /** Room to scroll the last rows free of the bar for selected tasks. */
 const BAR = 88;
 
@@ -40,7 +41,7 @@ const dayAt = (number: number) => addDays("1970-01-01", number);
 export function TimelineView({ timeline, config, view, folded, onFold }: TimelineViewProps) {
   const { workspace, run, setOverlay } = useShell();
   const today = useToday();
-  const { lines, zoom } = timeline;
+  const { lines, moves, zoom } = timeline;
   const scroller = useRef<HTMLDivElement>(null);
   const width = useWidth(scroller);
   const side = width < 700 ? 176 : 250;
@@ -48,10 +49,10 @@ export function TimelineView({ timeline, config, view, folded, onFold }: Timelin
   const { first, days } = useMemo(
     () =>
       rangeOf(
-        lines.flatMap((line) => (line.kind === "task" ? [line.task] : [])),
+        [...lines.flatMap((line) => (line.kind === "task" ? [line.task] : line.kind === "ghost" ? [line.move.task] : [])), ...[...moves.values()].map(({ task }) => task)],
         today,
       ),
-    [lines, today],
+    [lines, moves, today],
   );
   const time = useTimeScroll({ scroller, timeline, first, track: width - side, today });
   useViewKeys({ page: time.page, now: time.now });
@@ -97,7 +98,7 @@ export function TimelineView({ timeline, config, view, folded, onFold }: Timelin
     estimateSize: (index) => heights[lines[index]?.kind ?? "task"],
     getItemKey: (index) => {
       const line = lines[index];
-      return line?.kind === "task" ? line.task.id : `group ${line?.group.id}`;
+      return line?.kind === "task" ? line.task.id : line?.kind === "ghost" ? line.move.task.id : `group ${line?.group.id}`;
     },
     overscan: 8,
     scrollMargin: HEADER,
@@ -140,7 +141,7 @@ export function TimelineView({ timeline, config, view, folded, onFold }: Timelin
   const hint =
     lines.length === 0
       ? "Nothing to plan here yet. Press C to add a task."
-      : lines.every((line) => line.kind === "group" || stretchOf(line.task) === null)
+      : lines.every((line) => line.kind === "group" || stretchOf(line.kind === "task" ? line.task : line.move.task) === null)
         ? "Nothing has a date yet. Drag over the days of a task to plan it."
         : null;
 
@@ -196,7 +197,10 @@ export function TimelineView({ timeline, config, view, folded, onFold }: Timelin
                 {items.map(({ key, index, start }) => {
                   const line = lines[index];
                   if (!line) return null;
-                  const { group, task } = line.kind === "group" ? { group: line.group, task: null } : { group: null, task: line.task };
+                  const group = line.kind === "group" ? line.group : null;
+                  const task = line.kind === "task" ? line.task : null;
+                  const move = task && moves.get(task.id);
+                  const place = { first, day, side, today };
                   return (
                     // Placed with top, because a transform would put each row and its bars on a layer of their own.
                     <div key={key} role="presentation" className="absolute inset-x-0" style={{ top: start - HEADER }}>
@@ -223,8 +227,10 @@ export function TimelineView({ timeline, config, view, folded, onFold }: Timelin
                           </span>
                         </div>
                       )}
+                      {line.kind === "ghost" && <GhostTimelineRow move={line.move} rowIndex={index + 2} {...place} />}
                       {task && (
                         <TimelineRow
+                          suggested={move && <SuggestedStretch move={move} {...place} />}
                           task={task}
                           at={atOf(task.id)}
                           workspace={workspace}

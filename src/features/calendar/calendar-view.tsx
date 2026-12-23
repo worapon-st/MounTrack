@@ -6,7 +6,6 @@ import { announceDrags } from "@/features/tasks/announce-drags";
 import { TaskMenuArea } from "@/features/tasks/task-menu-area";
 import { useNoKeys } from "@/features/tasks/use-no-keys";
 import type { TasksProps } from "@/features/tasks/view-props";
-import { cn } from "@/lib/cn";
 import { CalendarBar } from "./calendar-bar";
 import { DayCell } from "./day-cell";
 import { DayTask, LiftedTask } from "./day-task";
@@ -82,7 +81,7 @@ export function CalendarView({ calendar, config, view, newTaskList }: CalendarVi
       <TaskMenuArea
         view={view}
         onRename={(id) => setOverlay({ kind: "rename", item: { kind: "task", id } })}
-        className={cn("flex min-h-0 flex-1 gap-3 px-6", view.selected.size > 0 ? "pb-21" : "pb-6")}
+        className="flex min-h-0 flex-1 gap-3 px-6 pb-22"
       >
         <MonthGrid weeks={weeks} span={span} onRoom={calendar.onRoom} cell={cell} />
         {tray && (

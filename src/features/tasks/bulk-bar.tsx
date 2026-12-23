@@ -1,7 +1,9 @@
 import { CalendarDays, CircleDot, FolderInput, Hash, SignalHigh, Trash2, X, type LucideIcon } from "lucide-react";
+import { AgentMark } from "@/components/agent/agent-mark";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover } from "@/components/ui/popover";
+import { openAgent } from "@/features/agent/panel-store";
 import { deleteItems } from "@/features/places/delete-items";
 import { useShell, type Property } from "@/features/shell/shell-context";
 import { PropertyPicker } from "./property-picker";
@@ -40,6 +42,14 @@ export function BulkBar({ ids, onClear }: { ids: string[]; onClear: () => void }
           {(close) => <PropertyPicker property={property} ids={ids} onDone={close} />}
         </Popover>
       ))}
+      <Button
+        size="sm"
+        title="Ask the agent about these tasks"
+        onClick={() => openAgent({ conversation: null, plain: false, scope: { items: ids.map((id) => ({ kind: "task", id })), projects: false, docs: true, notes: false } })}
+      >
+        <AgentMark /> <span className="hidden @3xl:inline">Ask</span>
+        <span className="sr-only @3xl:hidden">Ask the agent</span>
+      </Button>
       <Button size="sm" variant="destructive" onClick={() => deleteItems(shell, ids.map((id) => ({ kind: "task", id })))}>
         <Trash2 /> <span className="hidden @3xl:inline">Move to Trash</span>
         <span className="sr-only @3xl:hidden">Move to Trash</span>

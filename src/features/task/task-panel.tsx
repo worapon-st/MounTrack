@@ -1,6 +1,8 @@
 import { AppWindow, Ellipsis } from "lucide-react";
+import { useEffect } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
+import { getPanel, setPanel } from "@/features/agent/panel-store";
 import { SidePanel } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
 import { taskMenu } from "@/features/tasks/task-menu";
@@ -18,6 +20,13 @@ type TaskPanelProps = {
 export function TaskPanel({ id, onClose, onStep }: TaskPanelProps) {
   const shell = useShell();
   const task = shell.workspace.task.get(id);
+  // “This task” in a request is the one beside the view.
+  useEffect(() => {
+    setPanel({ beside: id });
+    return () => {
+      if (getPanel().beside === id) setPanel({ beside: null });
+    };
+  }, [id]);
   if (!task) return null;
   const openTab = () => shell.open({ kind: "task", id });
   return (

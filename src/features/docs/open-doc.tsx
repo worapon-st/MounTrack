@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Ellipsis, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Doc } from "@/api";
+import { AgentBar } from "@/features/agent/agent-bar";
+import { DocSuggestions } from "@/features/agent/doc-suggestions";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { ErrorState, Loading } from "@/components/ui/state";
@@ -127,8 +129,10 @@ export function OpenDoc({ doc }: { doc: Doc }) {
           ) : (
             <Loading label="Opening the doc" />
           )}
+          {data && <DocSuggestions docId={id} />}
           <section className="mt-14 border-t pt-6 @min-[60rem]/docs:hidden">{linked}</section>
         </article>
+        <AgentBar sticky placeholder="Rewrite, summarise or turn this into tasks" />
       </main>
       <aside
         aria-label="Links"

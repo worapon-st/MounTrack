@@ -1,4 +1,5 @@
 import { ChevronRight, Layers, ListPlus, Plus } from "lucide-react";
+import { AgentBar } from "@/features/agent/agent-bar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/state";
@@ -26,7 +27,7 @@ export function ProjectsPage() {
     );
   }
   return (
-    <Page title="Projects" actions={create}>
+    <Page title="Projects" actions={create} bar={<AgentBar sticky placeholder="Ask what is late, or what to do next" />}>
       <div className="grid grid-cols-1 gap-8">
         {spaces.map((space) => {
           const newList = () => setOverlay({ kind: "newList", spaceId: space.id, folderId: null });

@@ -10,6 +10,7 @@ export interface Colours {
   foreground: string;
   muted: string;
   background: string;
+  agent: string;
   font: string;
 }
 
@@ -21,6 +22,7 @@ export function readColours(element: HTMLElement): Colours {
     foreground: token("--foreground"),
     muted: token("--muted-foreground"),
     background: token("--background"),
+    agent: token("--agent"),
     font: style.fontFamily,
   };
 }
@@ -53,7 +55,8 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene) {
 
   for (const bright of [false, true]) {
     context.beginPath();
-    for (const { source, target } of layout.links) {
+    for (const { source, target, suggested } of layout.links) {
+      if (suggested) continue;
       if ((source.id === focus || target.id === focus) !== bright) continue;
       context.moveTo(source.x, source.y);
       context.lineTo(target.x, target.y);
@@ -63,6 +66,20 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene) {
     context.lineWidth = (bright ? 1.6 : 1) / Math.sqrt(camera.zoom);
     context.stroke();
   }
+
+  // A link that the agent suggests is blue and dashed, like all it suggests.
+  context.beginPath();
+  for (const { source, target, suggested } of layout.links) {
+    if (!suggested) continue;
+    context.moveTo(source.x, source.y);
+    context.lineTo(target.x, target.y);
+  }
+  context.globalAlpha = 1;
+  context.strokeStyle = colours.agent;
+  context.lineWidth = 2 / Math.sqrt(camera.zoom);
+  context.setLineDash([6, 4]);
+  context.stroke();
+  context.setLineDash([]);
 
   const bounds = inView(camera, width, height);
   const shown = layout.nodes.filter(({ x, y }) => x > bounds.left && x < bounds.right && y > bounds.top && y < bounds.bottom);

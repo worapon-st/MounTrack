@@ -1,5 +1,7 @@
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { Decide, SuggestedText } from "@/components/agent/suggestion";
+import { useAgent } from "@/features/agent/agent-context";
 import { IconButton } from "@/components/ui/icon-button";
 import { deleteItems } from "@/features/places/delete-items";
 import { useShell } from "@/features/shell/shell-context";
@@ -12,6 +14,7 @@ import { docMenu, newDoc, showDoc } from "./doc-menu";
 export function DocTree({ active, className }: { active: string | undefined; className?: string }) {
   const shell = useShell();
   const { workspace, settings, changeSettings, setOverlay } = shell;
+  const { waiting, approve, reject } = useAgent();
   const closed = new Set(settings.closed);
   const show = (id: string) => showDoc(shell, id);
 
@@ -57,6 +60,12 @@ export function DocTree({ active, className }: { active: string | undefined; cla
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 px-2.5 pb-4">
         {rows("", 0)}
+        {waiting.newDocs.map((suggestion) => (
+          <div key={suggestion.id} title={suggestion.reason} className="flex min-h-9 items-center gap-2 py-1 pr-0.5 pl-2.5">
+            <SuggestedText className="min-w-0 flex-1 truncate">{suggestion.title}</SuggestedText>
+            <Decide name={`new doc ${suggestion.title}`} outOfDate={suggestion.outOfDate} onApprove={() => approve([suggestion])} onReject={() => reject([suggestion])} />
+          </div>
+        ))}
         {workspace.structure.docs.length === 0 && (
           <SidebarRow depth={0} icon={<Plus aria-hidden />} label="Create your first doc" onClick={() => newDoc(shell, null, show)} />
         )}

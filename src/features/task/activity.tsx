@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { AgentMark } from "@/components/agent/agent-mark";
 import type { AppError, Happened, TimelineEntry } from "@/api";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -78,20 +79,21 @@ function ChangeRow({ change: { what, at, byAi } }: { change: Change }) {
   const { icon: Icon, text } = told(what, useToday());
   return (
     <li className="flex min-h-9 items-center gap-3 px-2.25 text-muted-foreground">
-      {Icon ? <Icon aria-hidden className={icon} /> : <CategoryMark category={(what.kind === "status" && what.category) || "notStarted"} className="size-4 shrink-0" />}
+      {byAi ? <AgentMark className="size-4" /> : Icon ? <Icon aria-hidden className={icon} /> : <CategoryMark category={(what.kind === "status" && what.category) || "notStarted"} className="size-4 shrink-0" />}
       <p className="min-w-0 flex-1 truncate" title={text}>
         {text}
+        {byAi && ". You approved it."}
       </p>
-      <When at={at} byAi={byAi} />
+      <When at={at} byAi={byAi} approved />
     </li>
   );
 }
 
 /** I made the change, unless it says so. */
-function When({ at, byAi, edited = false }: { at: string; byAi: boolean; edited?: boolean }) {
+function When({ at, byAi, edited = false, approved = false }: { at: string; byAi: boolean; edited?: boolean; approved?: boolean }) {
   return (
     <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
-      {byAi ? "The agent, " : <span className="sr-only">You, </span>}
+      {byAi ? approved ? <span className="sr-only">The agent, </span> : "The agent, " : <span className="sr-only">You, </span>}
       <time dateTime={at}>{formatMoment(at)}</time>
       {edited && ", edited"}
     </span>

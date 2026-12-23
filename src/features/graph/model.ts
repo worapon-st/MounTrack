@@ -14,7 +14,7 @@ export interface GraphNode {
 
 export interface Graph {
   nodes: GraphNode[];
-  edges: { from: string; to: string }[];
+  edges: { from: string; to: string; suggested?: true }[];
   /** What each node is linked to, the most linked first. */
   near: ReadonlyMap<string, GraphNode[]>;
   /** How many were left out because there are too many to draw. */
@@ -27,6 +27,8 @@ export interface GraphFilter {
   spaceId: string | null;
   /** Only what has this tag, with what that is linked to. */
   tagId: string | null;
+  /** Links that the agent would make. They are drawn, and count for nothing else. */
+  suggested?: readonly Link[];
 }
 
 /** More than this is a cloud that says nothing and moves slowly. */
@@ -61,9 +63,19 @@ export function buildGraph(workspace: Workspace, links: Link[], filter: GraphFil
     joined.set(from, [...(joined.get(from) ?? []), to]);
     joined.set(to, [...(joined.get(to) ?? []), from]);
   }
+  const wished = new Set<string>();
+  for (const { from, to } of filter.suggested ?? []) {
+    const before = edges.length;
+    connect(from.id, to.id);
+    const made = edges.length > before && edges.at(-1);
+    if (!made) continue;
+    made.suggested = true;
+    wished.add(from.id).add(to.id);
+  }
   for (const node of nodes.values()) node.links = joined.get(node.id)?.length ?? 0;
 
   let shown = [...nodes.values()].filter((node) => {
+    if (wished.has(node.id) && filter.spaceId === null) return true;
     // An unlinked doc is worth seeing. Thousands of unlinked tasks are not.
     if (node.kind === "doc") return filter.spaceId === null || touchesTask(node.id);
     return node.links > 0 && (node.kind === "task" || filter.spaceId === null || touchesTask(node.id));
@@ -83,7 +95,8 @@ export function buildGraph(workspace: Workspace, links: Link[], filter: GraphFil
   const kept = new Map(shown.map((node) => [node.id, node]));
   edges = edges.filter(({ from, to }) => kept.has(from) && kept.has(to));
   const near = new Map<string, GraphNode[]>(shown.map((node) => [node.id, []]));
-  for (const { from, to } of edges) {
+  for (const { from, to, suggested } of edges) {
+    if (suggested) continue;
     const [a, b] = [kept.get(from), kept.get(to)];
     if (a && b) {
       near.get(from)?.push(b);

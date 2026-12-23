@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Tag, Waypoints } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import type { Suggestion } from "@/api";
+import { AgentBar } from "@/features/agent/agent-bar";
+import { useAgent } from "@/features/agent/agent-context";
+import { linksOf } from "@/features/agent/describe";
+import { SuggestionGroups } from "@/features/agent/suggestion-group";
 import { Button } from "@/components/ui/button";
 import { OptionList } from "@/components/ui/option-list";
 import { Popover } from "@/components/ui/popover";
@@ -28,11 +33,21 @@ export function GraphPage() {
   const tag = tagId !== null && workspace.tag.has(tagId) ? tagId : null;
   Object.assign(memory, { kinds, names, spaceId, tagId, selected });
 
+  const { waiting } = useAgent();
+  const suggested = useMemo(() => waiting.all.filter(({ outOfDate }) => outOfDate === null).flatMap(linksOf), [waiting]);
   const graph = useMemo(
-    () => (links ? buildGraph(workspace, links, { kinds: new Set(kinds), spaceId: place, tagId: tag }) : null),
-    [workspace, links, kinds, place, tag],
+    () => (links ? buildGraph(workspace, links, { kinds: new Set(kinds), spaceId: place, tagId: tag, suggested }) : null),
+    [workspace, links, suggested, kinds, place, tag],
   );
   const chosen = graph?.nodes.find((node) => node.id === selected);
+  /** What the agent would link to the selected item. */
+  const wished = waiting.all.filter((suggestion) =>
+    linksOf(suggestion).some(
+      ({ from, to }) =>
+        (from.id === chosen?.id || to.id === chosen?.id) &&
+        graph?.edges.some((edge) => edge.suggested && [edge.from, edge.to].includes(from.id) && [edge.from, edge.to].includes(to.id)),
+    ),
+  );
   const openNode = (id: string) => {
     const node = graph?.nodes.find((other) => other.id === id);
     if (node) open({ kind: node.kind, id });
@@ -84,7 +99,8 @@ export function GraphPage() {
           The {graph.nodes.length.toLocaleString()} most linked items are shown, and {graph.hidden.toLocaleString()} are not.
         </p>
       )}
-      {graph && chosen && <Card node={chosen} near={graph.near.get(chosen.id) ?? []} onSelect={setSelected} onOpen={() => openNode(chosen.id)} />}
+      <AgentBar placeholder="Find notes with no links, or suggest new ones" />
+      {graph && chosen && <Card node={chosen} near={graph.near.get(chosen.id) ?? []} wished={wished} onSelect={setSelected} onOpen={() => openNode(chosen.id)} />}
     </main>
   );
 }
@@ -139,14 +155,14 @@ function Choice({ label, all, options, value, onPick }: ChoiceProps) {
   );
 }
 
-type CardProps = { node: GraphNode; near: GraphNode[]; onSelect: (id: string) => void; onOpen: () => void };
+type CardProps = { node: GraphNode; near: GraphNode[]; wished: Suggestion[]; onSelect: (id: string) => void; onOpen: () => void };
 
 /** What is selected, and everything it is linked to. */
-function Card({ node, near, onSelect, onOpen }: CardProps) {
+function Card({ node, near, wished, onSelect, onOpen }: CardProps) {
   return (
     <section
       aria-label={node.title}
-      className="absolute top-16 right-5 flex max-h-[calc(100%-6rem)] w-67 animate-fade flex-col rounded-lg border bg-popover shadow-float"
+      className="absolute top-16 right-5 flex max-h-[calc(100%-10rem)] w-67 animate-fade flex-col rounded-lg border bg-popover shadow-float"
     >
       <div className="px-4 pt-3.5 pb-1.5">
         <h2 className="text-section wrap-anywhere">{node.title}</h2>
@@ -168,6 +184,11 @@ function Card({ node, near, onSelect, onOpen }: CardProps) {
           </li>
         ))}
       </ul>
+      {wished.length > 0 && (
+        <div className="scroll-quiet min-h-24 overflow-y-auto px-3 pt-2.5">
+          <SuggestionGroups boxed suggestions={wished} />
+        </div>
+      )}
       <div className="p-4 pt-2.5">
         <Button className="w-full justify-center" onClick={onOpen}>
           Open

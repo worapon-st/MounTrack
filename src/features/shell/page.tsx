@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 const panel = "scroll-quiet min-h-0 overflow-y-auto rounded-xl border bg-background";
 
 /** The main panel of a view. */
-export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, actions, bar, children }: { title: string; actions?: ReactNode; /** Stays at the bottom while the page scrolls. */ bar?: ReactNode; children: ReactNode }) {
   return (
     <main className={cn(panel, "@container flex min-w-0 flex-1 flex-col")}>
       <header className="flex items-start justify-between gap-4 px-9 pt-6 pb-5">
@@ -14,6 +14,7 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
         {actions && <div className="flex shrink-0 gap-2.5">{actions}</div>}
       </header>
       <div className="flex-1 px-9 pb-9">{children}</div>
+      {bar}
     </main>
   );
 }

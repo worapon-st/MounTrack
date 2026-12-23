@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ArrowUpToLine,
   AppWindow,
+  Bot,
   Calendar,
   CalendarCheck,
   ChevronLeft,
@@ -43,6 +44,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { openAgent } from "@/features/agent/panel-store";
 import { goToCapture } from "@/features/capture/today-capture";
 import { newDoc } from "@/features/docs/doc-menu";
 import { deleteItems } from "@/features/places/delete-items";
@@ -166,6 +168,7 @@ function createCommands(shell: Shell): AppCommand[] {
   const create = { group: "Create", icon: Plus } as const;
   return [
     { ...create, id: "capture", title: "Write a note or a task", icon: PencilLine, shortcuts: [key("KeyN")], run: () => goToCapture(shell) },
+    { ...create, id: "agent", title: "Ask the agent", icon: Bot, shortcuts: [key("KeyJ", "J", { mod: true, whileTyping: true })], run: () => openAgent() },
     {
       ...create,
       id: "new-task",

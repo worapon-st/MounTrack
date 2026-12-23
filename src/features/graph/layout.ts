@@ -15,7 +15,7 @@ export interface Placed extends SimulationNodeDatum, GraphNode {
   x: number;
   y: number;
 }
-export type Joined = SimulationLinkDatum<Placed> & { source: Placed; target: Placed };
+export type Joined = SimulationLinkDatum<Placed> & { source: Placed; target: Placed; suggested: boolean };
 
 export const radiusOf = ({ kind, links }: GraphNode) => Math.min(6 + Math.sqrt(links) * 1.9, 18) * (kind === "tag" ? 0.8 : 1);
 
@@ -40,12 +40,12 @@ export function layOut({ nodes, edges }: Graph): Layout {
     return { ...node, ...(known ?? { x: distance * Math.cos(angle), y: distance * Math.sin(angle) }) };
   });
   const byId = new Map(placed.map((node) => [node.id, node]));
-  const links = edges.flatMap(({ from, to }) => {
+  const links = edges.flatMap(({ from, to, suggested = false }) => {
     const [source, target] = [byId.get(from), byId.get(to)];
-    return source && target ? [{ source, target }] : [];
+    return source && target ? [{ source, target, suggested }] : [];
   });
   const simulation = forceSimulation<Placed, Joined>(placed)
-    .force("link", forceLink<Placed, Joined>(links).distance(105).strength((link) => 0.7 / Math.min(link.source.links, link.target.links)))
+    .force("link", forceLink<Placed, Joined>(links).distance(105).strength((link) => 0.7 / Math.max(1, Math.min(link.source.links, link.target.links))))
     .force("push", forceManyBody<Placed>().strength(-420).distanceMax(700))
     .force("apart", forceCollide<Placed>().radius((node) => radiusOf(node) + 22))
     .force("x", forceX<Placed>().strength(0.045))

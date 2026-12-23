@@ -105,8 +105,8 @@ export function createFakeAgent(host: Host, seed: AgentSeed) {
   }
 
   function next() {
-    clearTimeout(timer);
     if (runs.some((run) => run.state === "running")) return;
+    clearTimeout(timer);
     const run = runs.find((candidate) => candidate.state === "queued");
     if (!run) return;
     change(run, { state: "running", runningSince: now() });

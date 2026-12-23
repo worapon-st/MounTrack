@@ -1,5 +1,9 @@
 import { Ellipsis, Plus, Star } from "lucide-react";
 import { useMemo, useState } from "react";
+import { AgentBar } from "@/features/agent/agent-bar";
+import { useAgent } from "@/features/agent/agent-context";
+import { ViewSuggestions } from "@/features/agent/view-suggestions";
+import { movesIn, placeGhosts, waitingIn } from "@/features/agent/waiting";
 import { Board } from "@/features/board/board";
 import { CalendarView } from "@/features/calendar/calendar-view";
 import { useCalendar } from "@/features/calendar/use-calendar";
@@ -55,12 +59,15 @@ function Project({ scope }: { scope: Scope }) {
     () => (layout ? arrange(workspace, scope, config, today) : noGroups),
     [layout, workspace, scope, config, today],
   );
+  const { waiting } = useAgent();
+  const ghosts = useMemo(() => placeGhosts(layout ? waiting.ghosts : [], workspace, scope, config, today), [layout, waiting, workspace, scope, config, today]);
+  const moves = useMemo(() => (layout ? movesIn(waiting, workspace, scope) : []), [layout, waiting, workspace, scope]);
   const sorted = config.sort !== null;
-  const calendar = useCalendar(scope.id, layout === "calendar" ? (groups[0]?.tasks ?? noTasks) : noTasks, sorted, layout === "calendar");
+  const calendar = useCalendar(scope.id, layout === "calendar" ? (groups[0]?.tasks ?? noTasks) : noTasks, moves, sorted, layout === "calendar");
 
   /** Sections of the list that are folded away. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
-  const timeline = useTimeline(scope.id, layout === "timeline" ? groups : noGroups, folded, sorted);
+  const timeline = useTimeline(scope.id, layout === "timeline" ? groups : noGroups, ghosts, moves, folded, sorted);
   const columns = useMemo(
     () => groups.filter((group) => layout === "board" || !folded.has(group.id)).map((group) => group.tasks.map((task) => task.id)),
     [groups, layout, folded],
@@ -111,7 +118,7 @@ function Project({ scope }: { scope: Scope }) {
   const empty = layout && (listsIn(workspace, scope).length === 0 ? <NoLists scope={scope} /> : hidesAll && <AllFiltered scope={scope} layout={layout} />);
 
   const starred = isFavourite(shell, scope);
-  const tasks = { scope, groups, config, view, sorted };
+  const tasks = { scope, groups, ghosts, config, view, sorted };
   return (
     <>
       <main className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
@@ -138,6 +145,7 @@ function Project({ scope }: { scope: Scope }) {
             <Plus /> <span className="@max-4xl:sr-only">New task</span>
           </Button>
         </header>
+        <ViewSuggestions suggestions={waitingIn(waiting, workspace, scope)} className="mx-6 mb-3.5 shrink-0" />
         {layout === null && <Overview scope={scope} />}
         {empty}
         {!empty && layout === "board" && <Board {...tasks} />}
@@ -150,7 +158,11 @@ function Project({ scope }: { scope: Scope }) {
         )}
         {!empty && layout === "calendar" && <CalendarView calendar={calendar} config={config} view={view} newTaskList={newTaskList} />}
         {!empty && layout === "timeline" && <TimelineView key={scope.id} timeline={timeline} config={config} view={view} folded={folded} onFold={fold} />}
-        {layout && view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}
+        {layout && view.selected.size > 0 ? (
+          <BulkBar ids={[...view.selected]} onClear={view.clear} />
+        ) : (
+          <AgentBar placeholder={layout === null ? `Ask what is next for ${name}` : "Plan next week around the overdue tasks"} />
+        )}
       </main>
       {view.panel && workspace.task.has(view.panel) && (
         <TaskPanel id={view.panel} onClose={view.closePanel} onStep={view.goTo} />

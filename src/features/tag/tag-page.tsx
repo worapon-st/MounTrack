@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Ellipsis, Hash, Pencil, StickyNote, Trash2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import type { Task } from "@/api";
+import { AgentBar } from "@/features/agent/agent-bar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
@@ -38,6 +39,7 @@ export function TagPage({ id }: { id: string }) {
   const item = { kind: "tag", id } as const;
   return (
     <Page
+      bar={<AgentBar sticky placeholder={`Ask about everything with #${tag.name}`} />}
       title={`#${tag.name}`}
       actions={
         <Menu

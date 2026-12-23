@@ -11,6 +11,7 @@ import { TagList } from "@/features/setup/tag-list";
 import { Page } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
 import { formatMoment } from "@/lib/date";
+import { AgentSettings } from "./agent-settings";
 
 const themes = [
   { value: "dark", label: "Dark" },
@@ -26,6 +27,9 @@ export function SettingsPage() {
           <Line label="Theme">
             <Segmented label="Theme" value={settings.theme} onValueChange={(theme) => changeSettings({ theme })} options={themes} />
           </Line>
+        </Section>
+        <Section title="Agent" id="agent-settings">
+          <AgentSettings />
         </Section>
         <Section title="Quick capture">
           <p className="max-w-150 text-muted-foreground">
@@ -107,9 +111,9 @@ function Export() {
 
 const count = (many: number, word: string) => `${many.toLocaleString()} ${word}${many === 1 ? "" : "s"}`;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-3">
+    <section id={id} aria-label={title} className="grid gap-3">
       <h2 className="text-section">{title}</h2>
       {children}
     </section>

@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { Fragment, useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import type { LinkTarget } from "@/lib/links";
 import { readBlocks, type Block, type Inline } from "@/lib/light-markdown";
 
 type LightTextProps = {
@@ -8,13 +9,15 @@ type LightTextProps = {
   onOpenLink: (url: string) => void;
   /** Draws a tag. Nothing back leaves it as text. */
   tag?: (name: string) => ReactNode;
+  /** Draws a link to an item. Without it only the name shows. */
+  item?: (target: LinkTarget) => ReactNode;
   className?: string;
 };
 
 /** A short text with simple Markdown, to read. */
-export function LightText({ text, onOpenLink, tag, className }: LightTextProps) {
+export function LightText({ text, onOpenLink, tag, item, className }: LightTextProps) {
   const blocks = useMemo(() => readBlocks(text), [text]);
-  const draw = { onOpenLink, tag };
+  const draw = { onOpenLink, tag, item };
   return (
     <div className={cn("grid grid-cols-1 gap-2 text-body leading-[1.55] wrap-anywhere", className)}>
       {blocks.map((block, i) => (
@@ -24,7 +27,7 @@ export function LightText({ text, onOpenLink, tag, className }: LightTextProps) 
   );
 }
 
-type Draw = Pick<LightTextProps, "onOpenLink" | "tag">;
+type Draw = Pick<LightTextProps, "onOpenLink" | "tag" | "item">;
 
 function BlockOf({ block, draw }: { block: Block; draw: Draw }) {
   switch (block.kind) {
@@ -74,6 +77,8 @@ function words(inside: Inline[], draw: Draw): ReactNode {
         );
       case "tag":
         return <Fragment key={i}>{draw.tag?.(part.name) ?? `#${part.name}`}</Fragment>;
+      case "item":
+        return <Fragment key={i}>{draw.item?.(part.target) ?? part.target.label}</Fragment>;
       case "link":
         return (
           <a

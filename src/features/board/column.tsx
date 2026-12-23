@@ -1,6 +1,8 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useDroppable } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { GhostCard } from "@/features/agent/task-suggestions";
+import type { Ghost } from "@/features/agent/waiting";
 import type { Workspace } from "@/features/data/workspace";
 import { GroupMark } from "@/features/tasks/group-mark";
 import type { TaskView } from "@/features/tasks/use-task-view";
@@ -12,6 +14,8 @@ import { QuickAdd } from "./quick-add";
 
 type ColumnProps = {
   group: Group;
+  /** Tasks that the agent would add here. */
+  ghosts: readonly Ghost[];
   listId: string;
   inOneList: boolean;
   workspace: Workspace;
@@ -33,7 +37,7 @@ type ColumnProps = {
 const GAP = 8;
 
 /** One group of the board. Only the cards on screen exist, so thousands are as quick as ten. */
-export function Column({ group, listId, inOneList, workspace, view, show, today, lifted, target, sortedBy, emptyText, pointing }: ColumnProps) {
+export function Column({ group, ghosts, listId, inOneList, workspace, view, show, today, lifted, target, sortedBy, emptyText, pointing }: ColumnProps) {
   const { tasks } = group;
   const { current } = view;
   const section = useRef<HTMLElement>(null);
@@ -96,7 +100,7 @@ export function Column({ group, listId, inOneList, workspace, view, show, today,
       </h2>
       <div ref={scroller} className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-2.5 pt-1">
         <div ref={setNodeRef} data-cards className="relative min-h-full">
-          {tasks.length === 0 && <p className="px-3 py-2 text-muted-foreground">{emptyText}</p>}
+          {tasks.length === 0 && ghosts.length === 0 && <p className="px-3 py-2 text-muted-foreground">{emptyText}</p>}
           <ul style={{ height: virtual.getTotalSize() }} className={cn(lifted.size > 0 && "pointer-events-none")}>
             {virtual.getVirtualItems().map(({ key, index, start }) => {
               const task = tasks[index];
@@ -118,6 +122,15 @@ export function Column({ group, listId, inOneList, workspace, view, show, today,
               );
             })}
           </ul>
+          {ghosts.length > 0 && (
+            <ul aria-label="Suggested tasks" className={cn("grid grid-cols-1 gap-2", tasks.length > 0 && "pt-2")}>
+              {ghosts.map((ghost) => (
+                <li key={ghost.task.id}>
+                  <GhostCard ghost={ghost} />
+                </li>
+              ))}
+            </ul>
+          )}
           {target && !sortedBy && (
             <div
               aria-hidden

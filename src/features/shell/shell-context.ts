@@ -27,6 +27,8 @@ export interface Shell {
   run: Writer["run"];
   /** The same for a form that shows the refusal itself, or needs the new id. */
   write: (...args: Parameters<Writer["write"]>) => Promise<Delta>;
+  /** Waits until every change is saved. */
+  settled: () => Promise<void>;
   undo: () => void;
   redo: () => void;
   tabs: OpenTabs;

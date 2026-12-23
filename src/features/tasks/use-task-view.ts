@@ -95,6 +95,7 @@ export function useTaskView(key: string, columns: string[][]): TaskView {
 
   useViewKeys({
     targets: () => (state.selected.size > 0 ? [...state.selected] : state.current ? [state.current] : []),
+    selected: () => [...state.selected],
     step: (by, extend) => {
       const column = columns.find((column) => state.current !== null && column.includes(state.current));
       const next = column ? column[column.indexOf(state.current ?? "") + by] : by > 0 ? ids[0] : ids.at(-1);

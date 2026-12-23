@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { useState, type PointerEvent } from "react";
+import { useState, type PointerEvent, type ReactNode } from "react";
 import type { Task } from "@/api";
 import { IconButton } from "@/components/ui/icon-button";
 import { isClosed, type Workspace } from "@/features/data/workspace";
@@ -13,6 +13,8 @@ import type { Drag, Start } from "./use-bar-drag";
 
 type TimelineRowProps = {
   task: Task;
+  /** The days it would have, when that is suggested. */
+  suggested: ReactNode;
   /** Where its bar is now, also while it is dragged. */
   at: Stretch | null;
   workspace: Workspace;
@@ -33,6 +35,7 @@ type TimelineRowProps = {
 /** One task: its name, and a bar on the days it takes. */
 export function TimelineRow({
   task,
+  suggested,
   at,
   workspace,
   view,
@@ -113,6 +116,7 @@ export function TimelineRow({
       ) : (
         <NoDates id={id} day={day} side={side} onGrab={onGrab} />
       )}
+      {suggested}
     </div>
   );
 }

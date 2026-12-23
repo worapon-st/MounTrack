@@ -1,6 +1,7 @@
 import { Ellipsis, Star } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Task } from "@/api";
+import { AgentBar } from "@/features/agent/agent-bar";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { isFavourite, toggleFavourite } from "@/features/places/place-menu";
@@ -75,6 +76,7 @@ function OpenTask({ task }: { task: Task }) {
       <div className="w-full max-w-189 px-12 pt-1 pb-12 @max-2xl:px-7">
         <TaskDetail task={task} titleRef={title} />
       </div>
+      <AgentBar sticky placeholder="Ask what is missing, or have this split into steps" />
     </main>
   );
 }

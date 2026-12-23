@@ -1,6 +1,9 @@
 import { Clock, ListChecks, ListPlus, Waypoints } from "lucide-react";
 import { useState, type Ref } from "react";
 import type { Task } from "@/api";
+import { useAgent } from "@/features/agent/agent-context";
+import { SuggestionGroups } from "@/features/agent/suggestion-group";
+import { WorkingLine } from "@/features/agent/task-suggestions";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { useTaskDetail } from "@/features/data/queries";
@@ -28,11 +31,12 @@ type TaskDetailProps = {
 /** Everything about one task. The panel and the page both show it. */
 export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) {
   const { workspace, setOverlay } = useShell();
+  const { waiting, running } = useAgent();
   const edit = useEditTask(task.id);
   const { data: detail, error, refetch } = useTaskDetail(task.id);
   /** A part that is empty shows after it was asked for. */
   const [opened, setOpened] = useState<"subtasks" | "checklist" | "time" | null>(null);
-  const hasSubtasks = task.parentId === null && (workspace.subtasks.has(task.id) || opened === "subtasks");
+  const hasSubtasks = task.parentId === null && (workspace.subtasks.has(task.id) || waiting.subtasks.has(task.id) || opened === "subtasks");
   const hasChecklist = (detail?.checklist.length ?? 0) > 0 || opened === "checklist";
   const hasTime = (detail?.time.length ?? 0) > 0 || opened === "time";
   const linked = hasDependencies(workspace, task);
@@ -51,6 +55,8 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
           className={cn("font-semibold", narrow ? "text-page" : "text-task")}
         />
         <TaskChips task={task} />
+        {waiting.tasks.has(task.id) && <SuggestionGroups boxed suggestions={waiting.tasks.get(task.id) ?? []} />}
+        {running?.here?.id === task.id && <WorkingLine />}
       </div>
       <TaskFields task={task} />
       {detail ? (

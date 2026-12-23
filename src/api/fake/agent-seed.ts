@@ -121,7 +121,7 @@ export function pictured(world: World): AgentSeed {
       {
         tool: "append_to_doc",
         about: "Backup guide",
-        wants: { title: "Backup guide", reason: "Both describe the same Markdown files.", action: { kind: "appendToDoc", id: backup, text: `The export writes the same files, see [[task:${exporting}|Export docs to Markdown]].` } },
+        wants: { title: "Backup guide", reason: "A migration makes the backup that this guide restores.", action: { kind: "appendToDoc", id: backup, text: `Each migration makes a backup first, see [[task:${migrations}|Write SQLite migrations]].` } },
       },
       {
         tool: "create_task",

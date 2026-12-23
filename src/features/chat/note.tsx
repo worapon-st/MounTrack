@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { formatMoment, formatTime } from "@/lib/date";
 import { EditNote } from "./edit-note";
 import { noteLine } from "./note-line";
+import { NoteSuggestions } from "./note-suggestions";
 
 type NoteProps = { note: Message; /** The one the Tab key goes to. */ reachable: boolean; onFocus: () => void };
 
@@ -76,6 +77,7 @@ export function Note({ note, reachable, onFocus }: NoteProps) {
           ) : (
             <LightText text={note.body} onOpenLink={openLink} tag={(name) => <Tag name={name} />} />
           )}
+          <NoteSuggestions id={note.id} />
           {(task ?? doc) && (
             <div className="flex flex-wrap gap-2">
               {task && <Became target={{ kind: "task", id: task.id }} closed={isClosed(workspace, task)} />}

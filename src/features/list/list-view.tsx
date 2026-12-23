@@ -1,6 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Task } from "@/api";
+import { useAgent } from "@/features/agent/agent-context";
+import { groupSuggestions, type SuggestionGroup } from "@/features/agent/describe";
+import { GhostRow, SmallGroup, suggestedFor } from "@/features/agent/task-suggestions";
+import type { Ghost } from "@/features/agent/waiting";
 import { useWorkspace } from "@/features/shell/shell-context";
 import { TaskMenuArea } from "@/features/tasks/task-menu-area";
 import type { TasksProps } from "@/features/tasks/view-props";
@@ -18,16 +22,17 @@ import { useRenaming } from "./use-renaming";
 
 type ListViewProps = TasksProps & { folded: ReadonlySet<string>; onFold: (group: string) => void };
 
-type Line = { kind: "group"; group: Group } | { kind: "task"; task: Task } | { kind: "new"; group: Group };
-const heights = { group: 44, task: 46, new: 46 };
+type Line = { kind: "group"; group: Group } | { kind: "task"; task: Task } | { kind: "new"; group: Group } | { kind: "suggested"; suggested: SuggestionGroup } | { kind: "ghost"; ghost: Ghost };
+const heights = { group: 44, task: 46, new: 46, suggested: 42, ghost: 46 };
 const HEADER = 36;
 /** Room to scroll the last rows free of the bar for selected tasks. */
 const BAR = 88;
 
 /** The tasks as rows, in sections that fold. Only the rows in sight are drawn. */
-export function ListView({ scope, groups, config, view, folded, onFold }: ListViewProps) {
+export function ListView({ scope, groups, ghosts, config, view, folded, onFold }: ListViewProps) {
   const workspace = useWorkspace();
   const { change } = useView(scope, "list");
+  const { waiting } = useAgent();
   const today = useToday();
   const scroller = useRef<HTMLDivElement>(null);
   const width = useWidth(scroller);
@@ -46,10 +51,15 @@ export function ListView({ scope, groups, config, view, folded, onFold }: ListVi
     () =>
       groups.flatMap((group): Line[] => [
         ...(group.by ? [{ kind: "group", group } as const] : []),
-        ...(folded.has(group.id) ? [] : group.tasks.map((task) => ({ kind: "task", task }) as const)),
+        ...(folded.has(group.id) ? [] : group.tasks.flatMap((task): Line[] => [
+              { kind: "task", task },
+              // Right below the task that it would change.
+              ...groupSuggestions(suggestedFor(waiting, task.id), workspace, today).map((suggested) => ({ kind: "suggested", suggested }) as const),
+            ])),
+        ...(folded.has(group.id) ? [] : (ghosts.get(group.id) ?? []).map((ghost) => ({ kind: "ghost", ghost }) as const)),
         ...(adding === group.id || !group.by ? [{ kind: "new", group } as const] : []),
       ]),
-    [groups, folded, adding],
+    [groups, ghosts, waiting, workspace, today, folded, adding],
   );
   // eslint-disable-next-line react-hooks/incompatible-library -- nothing here is memoised by hand on what it returns.
   const virtual = useVirtualizer({
@@ -58,7 +68,9 @@ export function ListView({ scope, groups, config, view, folded, onFold }: ListVi
     estimateSize: (index) => heights[lines[index]?.kind ?? "task"],
     getItemKey: (index) => {
       const line = lines[index];
-      return line?.kind === "task" ? line.task.id : `${line?.kind} ${line?.group.id}`;
+      if (line?.kind === "task") return line.task.id;
+      if (line?.kind === "ghost") return line.ghost.task.id;
+      return line?.kind === "suggested" ? line.suggested.key : `${line?.kind} ${line?.group.id}`;
     },
     overscan: 8,
     // The names of the columns stay on top of the rows.
@@ -106,6 +118,20 @@ export function ListView({ scope, groups, config, view, folded, onFold }: ListVi
                         rowIndex={index + 2}
                         onRename={renaming.onRename(line.task.id)}
                       />
+                    )}
+                    {line.kind === "suggested" && (
+                      <div role="row" aria-rowindex={index + 2} className="flex h-10.5 items-center border-b pr-2 pl-17">
+                        <span role="gridcell" className="min-w-0 flex-1">
+                          <SmallGroup group={line.suggested} />
+                        </span>
+                      </div>
+                    )}
+                    {line.kind === "ghost" && (
+                      <div role="row" aria-rowindex={index + 2} className="@container flex h-11.5 items-center">
+                        <span role="gridcell" className="min-w-0 flex-1">
+                          <GhostRow ghost={line.ghost} />
+                        </span>
+                      </div>
                     )}
                     {line.kind === "group" && (
                       <GroupHeader

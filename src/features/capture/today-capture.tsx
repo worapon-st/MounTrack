@@ -1,4 +1,7 @@
 import { useEffect, useRef } from "react";
+import { ModelChip } from "@/features/agent/model-chip";
+import { ScopePicker } from "@/features/agent/scope-list";
+import { useAsk } from "@/features/agent/use-ask";
 import { toast } from "@/components/ui/toast";
 import { showNote } from "@/features/chat/show-note";
 import { useShell, type Shell } from "@/features/shell/shell-context";
@@ -18,6 +21,7 @@ export function goToCapture({ open }: Pick<Shell, "open">) {
 export function TodayCapture() {
   const shell = useShell();
   const { workspace, write, open, setOverlay } = shell;
+  const ask = useAsk();
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -36,6 +40,13 @@ export function TodayCapture() {
       workspace={workspace}
       write={write}
       className="mb-8 max-w-300"
+      onAsk={ask}
+      askTools={
+        <>
+          <ScopePicker />
+          <ModelChip className="@max-xl:hidden" />
+        </>
+      }
       onNoList={(title) => setOverlay({ kind: "newTask", listId: null, title })}
       onCaptured={({ kind, id, title }) => {
         if (!id) return;

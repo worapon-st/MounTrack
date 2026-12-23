@@ -77,6 +77,32 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "capture-stress", scenario: "stress", width: 1024, open: (page) => capture(page, "ส่งรายงานการย้ายห้องทำงานเก่าไปยังอาคารใหม่ รวมถึงระบบไฟฟ้า โต๊ะช่าง และรายชื่อคนที่ถือกุญแจ ทุกวันศุกร์ ด่วน #สวนหลังบ้าน #a-very-long-tag-name-that-does-not-want-to-end") },
   { name: "capture-window", scenario: "demo&window=capture", width: 704, height: 620, open: (page) => page.getByRole("textbox").fill("Call the bank tomorrow at 10 #home") },
   { name: "capture-window-date", scenario: "demo&window=capture", width: 704, height: 620, open: async (page) => (await page.getByRole("textbox").fill("Call the bank tomorrow at 10"), await page.getByRole("button", { name: /Due date/ }).click()) },
+  { name: "agent-today", scenario: "agent" },
+  { name: "agent-today-1024", scenario: "agent", width: 1024 },
+  { name: "agent-today-ask", scenario: "agent", open: (page) => page.getByRole("radio", { name: "Ask", exact: true }).click() },
+  { name: "agent-today-stopped", scenario: "agent-left" },
+  { name: "agent-board", scenario: "agent", open: (page) => openPlace(page, "ProjTracker", "2") },
+  { name: "agent-board-1024", scenario: "agent", width: 1024, open: async (page) => (await choose(page, "ProjTracker"), await press(page, "2")) },
+  { name: "agent-list", scenario: "agent", open: (page) => openPlace(page, "ProjTracker", "3") },
+  { name: "agent-calendar", scenario: "agent", open: (page) => openPlace(page, "ProjTracker", "4") },
+  { name: "agent-timeline", scenario: "agent", open: (page) => openPlace(page, "ProjTracker", "5") },
+  { name: "agent-task", scenario: "agent", open: async (page) => (await choose(page, "Write SQLite"), await openConversation(page, "What is missing")) },
+  { name: "agent-task-bar", scenario: "agent", open: (page) => choose(page, "Write SQLite") },
+  { name: "agent-doc", scenario: "agent", open: async (page) => (await choose(page, "Data model"), await page.getByRole("button", { name: "Keep", exact: true }).scrollIntoViewIfNeeded()) },
+  { name: "agent-graph", scenario: "agent", open: async (page) => (await choose(page, "Backup guide"), await page.getByRole("button", { name: "Open graph" }).click()) },
+  { name: "agent-chat", scenario: "agent", open: async (page) => (await openChat(page), await page.getByRole("radio", { name: "Ask the agent" }).click()) },
+  { name: "agent-chat-1024", scenario: "agent", width: 1024, open: openChat },
+  { name: "agent-chat-only", scenario: "agent", open: async (page) => (await openChat(page), await page.getByRole("radio", { name: "Agent", exact: true }).click()) },
+  { name: "agent-panel-empty", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "2"), await press(page, "Control+KeyJ")) },
+  { name: "agent-panel-large", scenario: "agent", open: async (page) => (await openPlace(page, "ProjTracker", "2"), await openConversation(page, "Read my docs"), await page.getByRole("button", { name: "Make it larger" }).click()) },
+  { name: "agent-panel-beside", scenario: "agent", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await openPanel(page), await openConversation(page, "Draft Backup guide")) },
+  { name: "agent-scope", scenario: "agent", open: async (page) => (await openPlace(page, "ProjTracker", "2"), await page.getByRole("button", { name: /It can see/ }).click()) },
+  { name: "agent-no-tools", scenario: "agent-no-tools", open: (page) => askHere(page, "What is late?", "Chat without tools") },
+  { name: "agent-offline", scenario: "agent-offline", open: (page) => askHere(page, "What is late?", "Open Settings") },
+  { name: "agent-no-model", scenario: "agent-no-model", open: (page) => askHere(page, "What is late?", "Open Settings") },
+  { name: "agent-out-of-date", scenario: "agent-left", open: async (page) => (await openPlace(page, "ProjTracker", "2"), await openConversation(page, "Move my overdue")) },
+  { name: "settings-agent", scenario: "agent", open: async (page) => (await openSettings(page), await page.locator("#agent-settings").scrollIntoViewIfNeeded()) },
+  { name: "settings-agent-cloud", scenario: "agent", open: async (page) => (await openSettings(page), await page.getByRole("radio", { name: "Cloud" }).click(), await page.getByText("are sent to").first().waitFor()) },
   { name: "capture-key", scenario: "key-taken", open: async (page) => (await openSettings(page), await page.getByRole("button", { name: "Dismiss" }).click()) },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
@@ -173,4 +199,18 @@ for (const { name, scenario, width = 1440, height = 900, open } of screens) {
       expect.soft(await audit(page), theme).toEqual([]);
     }
   });
+}
+
+async function openConversation(page: Page, name: string) {
+  await press(page, "Control+KeyJ");
+  await page.getByRole("button", { name: "Conversations" }).click();
+  await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+  await page.locator("[data-agent-panel] [data-run]").first().waitFor();
+}
+
+async function askHere(page: Page, text: string, then: string) {
+  await openPlace(page, "ProjTracker", "2");
+  await page.getByRole("textbox", { name: "Tell the agent what to do" }).fill(text);
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: then }).waitFor();
 }

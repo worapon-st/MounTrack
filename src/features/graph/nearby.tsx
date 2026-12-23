@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Waypoints } from "lucide-react";
 import { useMemo } from "react";
 import type { ItemRef } from "@/api";
+import { SuggestedLine } from "@/components/agent/suggestion";
+import { useAgent } from "@/features/agent/agent-context";
+import { linksOf } from "@/features/agent/describe";
 import { Button } from "@/components/ui/button";
 import { linksQuery } from "@/features/data/queries";
 import { useShell } from "@/features/shell/shell-context";
@@ -15,8 +18,12 @@ const everything = { kinds: new Set(nodeKinds), spaceId: null, tagId: null };
 export function Nearby({ item }: { item: ItemRef }) {
   const { workspace, open } = useShell();
   const { data: links } = useQuery(linksQuery);
-  const graph = useMemo(() => links && buildGraph(workspace, links, everything, Infinity), [workspace, links]);
-  const near = graph?.near.get(item.id)?.slice(0, MOST) ?? [];
+  const { waiting } = useAgent();
+  const suggested = useMemo(() => waiting.all.filter(({ outOfDate }) => outOfDate === null).flatMap(linksOf), [waiting]);
+  const graph = useMemo(() => links && buildGraph(workspace, links, { ...everything, suggested }, Infinity), [workspace, links, suggested]);
+  const linked = graph?.near.get(item.id)?.slice(0, MOST) ?? [];
+  const wished = new Set(graph?.edges.flatMap(({ from, to, suggested }) => (suggested && (from === item.id || to === item.id) ? [from === item.id ? to : from] : [])));
+  const near = [...linked, ...(graph?.nodes.filter(({ id }) => wished.has(id)) ?? [])];
   const spots = near.map((node, index) => {
     const angle = -2.5 + (index / near.length) * Math.PI * 2;
     const far = index % 2 ? 1 : 0.8;
@@ -34,10 +41,13 @@ export function Nearby({ item }: { item: ItemRef }) {
           ))}
         </g>
         <g className="stroke-foreground" strokeOpacity="0.7">
-          {spots.map(({ node, x, y }) => (
+          {spots.filter(({ node }) => !wished.has(node.id)).map(({ node, x, y }) => (
             <line key={node.id} x1={106} y1={72} x2={x} y2={y} />
           ))}
         </g>
+        {spots.filter(({ node }) => wished.has(node.id)).map(({ node, x, y }) => (
+          <SuggestedLine key={node.id} x1={106} y1={72} x2={x} y2={y} />
+        ))}
         {spots.map((spot) => (
           <Mark key={spot.node.id} {...spot} />
         ))}

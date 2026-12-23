@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Action, Task } from "@/api";
+import type { Move } from "@/features/agent/waiting";
 import { isClosed } from "@/features/data/workspace";
 import { useWorkspace } from "@/features/shell/shell-context";
 import { useViewKeys } from "@/features/shortcuts/view-keys";
@@ -24,6 +25,8 @@ const MANY = 30;
 export interface DayTasks {
   day: string;
   tasks: Task[];
+  /** What the agent would put on it. */
+  moves: readonly Move[];
   /** How many there are besides the ones shown. */
   more: number;
 }
@@ -48,8 +51,10 @@ export interface Calendar extends State {
   step: (task: Task | undefined, ids: string[], to: "up" | "down" | "left" | "right") => Action | null;
 }
 
+const noMoves: readonly Move[] = [];
+
 /** Which days show, and which tasks are on them. */
-export function useCalendar(key: string, tasks: Task[], sorted: boolean, on: boolean): Calendar {
+export function useCalendar(key: string, tasks: Task[], moves: readonly Move[], sorted: boolean, on: boolean): Calendar {
   const workspace = useWorkspace();
   const today = useToday();
   const [state, setState] = useState<State>(() => remembered.get(key) ?? { span: "month", day: null, tray: false });
@@ -61,20 +66,21 @@ export function useCalendar(key: string, tasks: Task[], sorted: boolean, on: boo
 
   const days = useMemo(() => byDay(tasks, sorted, (task) => isClosed(workspace, task)), [workspace, tasks, sorted]);
   const shown = useMemo(() => {
+    const onDay = Map.groupBy(moves, ({ task }) => dayFor(task) ?? "");
     const cut = (of: string, all: Task[], limit: number): DayTasks => {
       const visible = firstOf(all, of === expanded ? all.length : limit, kept);
-      return { day: of, tasks: visible, more: all.length - visible.length };
+      return { day: of, tasks: visible, moves: (of && onDay.get(of)) || noMoves, more: all.length - visible.length };
     };
     const weeks = weeksOf(span, day).map((week) =>
       week.map((of) => {
         const all = days.on.get(of) ?? [];
-        return cut(of, all, span === "month" ? fitting(all.length, room) : MANY);
+        return cut(of, all, span === "month" ? fitting(all.length, Math.max(0, room - (onDay.get(of)?.length ?? 0))) : MANY);
       }),
     );
     const without = cut("", days.without, MANY);
     const columns = [...weeks.flat(), ...(tray ? [without] : [])].map((one) => one.tasks.map((task) => task.id));
     return { weeks, without, columns };
-  }, [days, span, day, tray, room, kept, expanded]);
+  }, [days, moves, span, day, tray, room, kept, expanded]);
 
   // On another day it is another element, so the focus has to go there once the change shows.
   const moved = useRef<{ id: string; from: string } | null>(null);

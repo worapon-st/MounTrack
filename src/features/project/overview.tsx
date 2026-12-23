@@ -26,7 +26,7 @@ export function Overview({ scope }: { scope: Scope }) {
   const project = scope.kind === "space" ? undefined : workspace[scope.kind].get(scope.id)?.project;
   return (
     <div className="scroll-quiet flex min-h-0 flex-1 items-start justify-between gap-6 overflow-y-auto pr-6 @max-3xl:flex-col @max-3xl:justify-start @max-3xl:pr-0">
-      <div className="grid w-full max-w-189 min-w-0 grid-cols-1 gap-8 px-12 pt-3 pb-12 @max-3xl:pb-0">
+      <div className="grid w-full max-w-189 min-w-0 grid-cols-1 gap-8 px-12 pt-3 pb-24 @max-3xl:pb-0">
         <div>
           <span aria-hidden className="mb-3.5 grid size-11.5 place-items-center rounded-lg bg-muted">
             <TargetIcon target={scope} workspace={workspace} className="size-6" />

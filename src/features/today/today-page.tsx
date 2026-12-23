@@ -1,5 +1,6 @@
 import { Box, ListPlus, Plus, Sun } from "lucide-react";
 import { useMemo, useRef } from "react";
+import { WaitingList } from "@/features/agent/waiting-list";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import { useShown } from "@/components/ui/use-shown";
@@ -44,6 +45,7 @@ export function TodayPage() {
           <TodayCapture />
           <div className="grid max-w-300 grid-cols-1 gap-x-12 gap-y-10 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
             <div ref={content} className="min-w-0">
+              <WaitingList />
               {all.length === 0 ? (
                 <NothingDue />
               ) : (

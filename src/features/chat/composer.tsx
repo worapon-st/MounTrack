@@ -1,5 +1,5 @@
 import { ArrowUp } from "lucide-react";
-import { useId, useState, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 
@@ -17,6 +17,8 @@ type ComposerProps = {
   kept: string;
   /** What this is a draft of. */
   draft: string;
+  /** Goes before the button that sends. */
+  tools?: ReactNode;
   className?: string;
   ref?: Ref<HTMLTextAreaElement>;
 };
@@ -25,7 +27,7 @@ type ComposerProps = {
 const drafts = new Map<string, string>();
 
 /** For a note or a comment. Enter keeps it, and the field is ready for the next one. */
-export function Composer({ onSend, onUp, label, autoFocus = false, send: sendLabel, kept, draft, className, ref }: ComposerProps) {
+export function Composer({ onSend, onUp, label, autoFocus = false, send: sendLabel, kept, draft, tools, className, ref }: ComposerProps) {
   const [text, setText] = useState(drafts.get(draft) ?? "");
   const [refused, setRefused] = useState<string>();
   const error = useId();
@@ -83,6 +85,7 @@ export function Composer({ onSend, onUp, label, autoFocus = false, send: sendLab
           }}
           className="scroll-quiet field-sizing-content max-h-[40vh] min-w-0 flex-1 resize-none self-center bg-transparent py-1 text-body leading-[1.55] wrap-anywhere outline-none placeholder:text-muted-foreground"
         />
+        {tools}
         <IconButton icon={ArrowUp} type="submit" variant="primary" label={sendLabel} keys={["Enter"]} aria-disabled={text.trim() === ""} className="aria-disabled:opacity-50" />
       </div>
     </form>

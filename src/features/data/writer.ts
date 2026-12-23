@@ -3,7 +3,7 @@ import { api, type Action, type AppError, type Delta, type ItemKind, type LogAct
 import { predict } from "@/api/predict";
 import { toast } from "@/components/ui/toast";
 import { formatDue, todayKey } from "@/lib/calendar";
-import { structureQuery, tasksQuery } from "./queries";
+import { structureQuery, tasksQuery, waitingQuery } from "./queries";
 
 export type Writer = ReturnType<typeof createWriter>;
 
@@ -41,6 +41,7 @@ export function createWriter(client: QueryClient) {
         void client.invalidateQueries({ queryKey: tasksQuery.queryKey });
         void client.invalidateQueries({ queryKey: ["task"] });
         void client.invalidateQueries({ queryKey: ["doc"] });
+        void client.invalidateQueries({ queryKey: ["suggestions"] });
       }
     }
   }
@@ -50,7 +51,7 @@ export function createWriter(client: QueryClient) {
     const structure = client.getQueryData(structureQuery.queryKey);
     const tasks = client.getQueryData(tasksQuery.queryKey);
     if (structure && tasks) {
-      const guess = predict({ structure, tasks }, action);
+      const guess = decided(client, action).reduce(predict, { structure, tasks });
       if (guess.structure !== structure) client.setQueryData(structureQuery.queryKey, guess.structure);
       if (guess.tasks !== tasks) client.setQueryData(tasksQuery.queryKey, guess.tasks);
     }
@@ -67,6 +68,7 @@ export function createWriter(client: QueryClient) {
       .then((delta) => {
         const back = known ? delta.tasks.filter((task) => task.repeat && !known.has(task.id)) : [];
         if (back.length > 0) toast({ message: cameBack(back) });
+        if (delta.skipped > 0) toast({ message: leftOut(delta.skipped), tone: "error" });
       })
       .catch(complain);
   }
@@ -94,6 +96,18 @@ export function createWriter(client: QueryClient) {
   };
 }
 
+/** What an action does. Approving does what was suggested, and either way the suggestion is no longer waiting. */
+function decided(client: QueryClient, action: Action): Action[] {
+  if (action.kind !== "approve" && action.kind !== "reject") return [action];
+  const waiting = client.getQueryData(waitingQuery.queryKey) ?? [];
+  const chosen = waiting.filter(({ id }) => action.ids.includes(id));
+  client.setQueryData(waitingQuery.queryKey, waiting.filter((suggestion) => !chosen.includes(suggestion)));
+  return action.kind === "approve" ? chosen.filter(({ outOfDate }) => outOfDate === null).map((suggestion) => suggestion.action) : [];
+}
+
+const leftOut = (count: number) =>
+  count === 1 ? "One suggestion was left out, because its item changed since." : `${count} suggestions were left out, because their items changed since.`;
+
 function show(client: QueryClient, delta: Delta) {
   if (delta.structure) client.setQueryData(structureQuery.queryKey, delta.structure);
   if (delta.tasks.length > 0 || delta.removed.length > 0) {
@@ -115,6 +129,9 @@ function show(client: QueryClient, delta: Delta) {
     void client.invalidateQueries({ queryKey: ["versions", id] });
   }
   if (delta.messages) void client.invalidateQueries({ queryKey: ["messages"] });
+  // A suggestion for an item that I change here no longer fits.
+  void client.invalidateQueries({ queryKey: ["suggestions"] });
+  if (delta.agent) for (const queryKey of [["runs"], ["conversations"]]) void client.invalidateQueries({ queryKey });
   // A link can be in any text, and its line shows the names of others.
   for (const queryKey of [["backlinks"], ["links"], ["time"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });

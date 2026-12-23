@@ -129,6 +129,8 @@ test("selected words get a style and a web address", async ({ page }) => {
 });
 
 test("an older version comes back, and Undo takes that back", async ({ page }) => {
+  // The sample data counts back from now, so shortly after midnight it falls on other days.
+  await page.clock.install({ time: new Date().setHours(14, 0, 0, 0) });
   await demo(page);
   await find(page, "Data model");
   await expect(text(page)).toContainText("trigram index");

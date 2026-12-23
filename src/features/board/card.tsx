@@ -1,6 +1,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import { memo } from "react";
 import type { Task } from "@/api";
+import { TaskSuggestions } from "@/features/agent/task-suggestions";
 import { Popover } from "@/components/ui/popover";
 import { isClosed, type Workspace } from "@/features/data/workspace";
 import { useShell } from "@/features/shell/shell-context";
@@ -53,6 +54,7 @@ export function Card({ view, lifted, index, top, measure, ...content }: CardProp
           )}
         >
           <CardContent {...content} />
+          <TaskSuggestions taskId={id} className="px-3 pb-2.5" />
         </div>
       </div>
     </li>

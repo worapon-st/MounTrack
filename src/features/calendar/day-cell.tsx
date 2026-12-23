@@ -1,6 +1,7 @@
 import { useDroppable } from "@dnd-kit/core";
 import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
+import { SuggestedDay } from "@/features/agent/suggested-day";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/cn";
 import { formatFullDay, formatShortDay } from "@/lib/calendar";
@@ -20,7 +21,7 @@ type DayCellProps = {
 };
 
 /** One day. Tasks can be dropped on it, and a double-click makes one there. */
-export function DayCell({ of: { day, tasks, more }, span, today, outside, dragging, onMore, onAdd, children }: DayCellProps) {
+export function DayCell({ of: { day, tasks, moves, more }, span, today, outside, dragging, onMore, onAdd, children }: DayCellProps) {
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}` });
   const total = tasks.length + more;
   const number = Number(day.slice(8));
@@ -61,6 +62,13 @@ export function DayCell({ of: { day, tasks, more }, span, today, outside, draggi
       </div>
       <div className={cn("min-h-0 flex-1 px-1", span === "week" && "scroll-quiet overflow-y-auto pb-1.5")}>
         {tasks.length > 0 && <ul className={cn("grid grid-cols-1", span === "week" ? "gap-1.5" : "gap-0.5")}>{children}</ul>}
+        {moves.length > 0 && (
+          <ul aria-label="Suggested" className={cn("grid grid-cols-1", span === "week" ? "mt-1.5 gap-1.5" : "mt-0.5 gap-0.5")}>
+            {moves.map((move) => (
+              <SuggestedDay key={move.task.id} move={move} day={day} />
+            ))}
+          </ul>
+        )}
         {more > 0 && (
           <button
             type="button"

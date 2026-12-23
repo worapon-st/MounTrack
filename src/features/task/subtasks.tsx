@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu, type MenuItem } from "@/components/ui/menu";
 import { isClosed } from "@/features/data/workspace";
+import { ApproveSubtasks, SuggestedSubtasks } from "@/features/agent/suggested-subtasks";
 import { deleteItems } from "@/features/places/delete-items";
 import { useShell } from "@/features/shell/shell-context";
 import { PropertyValue } from "@/features/tasks/property-value";
@@ -28,7 +29,7 @@ export function Subtasks({ task, autoFocus }: { task: Task; autoFocus: boolean }
       (error: { message: string }) => error.message,
     );
   return (
-    <Section title="Subtasks" note={countOf(subtasks.filter((subtask) => isClosed(workspace, subtask)).length, subtasks.length)}>
+    <Section title="Subtasks" note={countOf(subtasks.filter((subtask) => isClosed(workspace, subtask)).length, subtasks.length)} action={<ApproveSubtasks taskId={task.id} />}>
       <Rows
         label="Subtasks"
         items={subtasks}
@@ -36,6 +37,7 @@ export function Subtasks({ task, autoFocus }: { task: Task; autoFocus: boolean }
       >
         {(subtask, moves) => <SubtaskRow subtask={subtask} moves={moves} />}
       </Rows>
+      <SuggestedSubtasks taskId={task.id} />
       <AddLine label="Add a subtask" autoFocus={autoFocus} onAdd={add} />
     </Section>
   );

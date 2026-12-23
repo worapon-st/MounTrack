@@ -1,6 +1,8 @@
 import { CalendarDays, CornerDownLeft, Hash, ListTodo, Repeat, StickyNote } from "lucide-react";
-import { useId, useState, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import type { Action, AppError, Priority, RepeatRule } from "@/api";
+import { AgentMark } from "@/components/agent/agent-mark";
+import { AgentButton } from "@/components/agent/suggestion";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { PriorityIcon } from "@/components/ui/priority-icon";
@@ -18,7 +20,7 @@ import { editsOf, read, type Reading } from "./read";
 
 /** What I set myself. It wins over what is read, and stays until the text is kept. */
 type Mine = {
-  kind?: Reading["kind"];
+  kind?: Reading["kind"] | "ask";
   due?: string | null;
   time?: string | null;
   priority?: Priority;
@@ -33,6 +35,10 @@ type CaptureBoxProps = {
   onCaptured: (what: Captured) => void;
   /** There is no list yet that a task could be in. Without this it is said below the field. */
   onNoList?: (title: string) => void;
+  /** Gives the text to the agent. Answers with the reason when it is refused. Without this it is only for notes and tasks. */
+  onAsk?: (text: string) => Promise<string | undefined>;
+  /** What the agent can see and which model answers, while I write to it. */
+  askTools?: ReactNode;
   autoFocus?: boolean;
   className?: string;
   ref?: Ref<HTMLTextAreaElement>;
@@ -42,6 +48,7 @@ const kinds = [
   { value: "note", label: "Note", icon: StickyNote },
   { value: "task", label: "Task", icon: ListTodo },
 ] as const;
+const withAsk = [...kinds, { value: "ask", label: "Ask", icon: AgentMark }] as const;
 
 // The list of the last task made here. The next one is often for the same place.
 let lastList: string | null = null;
@@ -49,7 +56,7 @@ let lastList: string | null = null;
 let left = "";
 
 /** One field for a thought or a task. It shows what it read before anything is kept. */
-export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus = false, className, ref }: CaptureBoxProps) {
+export function CaptureBox({ workspace, write, onCaptured, onNoList, onAsk, askTools, autoFocus = false, className, ref }: CaptureBoxProps) {
   const today = useToday();
   const [text, setText] = useState(left);
   const [mine, setMine] = useState<Mine>({});
@@ -58,7 +65,7 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
   const ids = useId();
 
   const reading = read(text, today, {
-    kind: mine.kind ?? null,
+    kind: mine.kind === "ask" ? "note" : (mine.kind ?? null),
     leave: [...(mine.due === null ? (["due"] as const) : []), ...(mine.priority === "none" ? (["priority"] as const) : [])],
   });
   const kind = mine.kind ?? reading.kind;
@@ -78,8 +85,18 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
     setText(next);
   };
 
+  async function ask() {
+    type("");
+    setRefused(undefined);
+    const reason = await onAsk?.(text.trim());
+    if (reason === undefined) return setMine({});
+    setRefused(reason);
+    if (left === "") type(text);
+  }
+
   async function keep() {
     if (empty) return;
+    if (kind === "ask") return ask();
     if (kind === "task" && !list) {
       if (onNoList) onNoList(task.title);
       else setRefused("A task needs a list. Make one in Workbench, or keep this as a note.");
@@ -122,12 +139,12 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
         aria-label="Write a note or a task"
         aria-invalid={refused ? true : undefined}
         aria-describedby={refused ? `${ids}-refused` : `${ids}-read`}
-        placeholder="Write a note or a task"
+        placeholder={kind === "ask" ? "Tell the agent what to do" : "Write a note or a task"}
         value={text}
         onChange={(event) => {
           type(event.target.value);
           setRefused(undefined);
-          if (event.target.value === "") setMine({});
+          if (event.target.value === "" && kind !== "ask") setMine({});
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
@@ -144,8 +161,12 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
         </p>
       )}
       <div className="flex flex-wrap items-start gap-2">
-        <Segmented label="Keep it as" value={kind} onValueChange={(value) => change({ kind: value })} options={kinds} />
-        {empty ? (
+        <Segmented label="Keep it as" value={kind} onValueChange={(value) => change({ kind: value })} options={onAsk ? withAsk : kinds} />
+        {kind === "ask" ? (
+          <div id={`${ids}-read`} className="flex h-8.5 min-w-0 flex-1 items-center gap-1">
+            {askTools}
+          </div>
+        ) : empty ? (
           <p id={`${ids}-read`} className="min-w-0 flex-1 truncate px-1.5 leading-8.5 text-muted-foreground">
             Days, times, #tags and !high are read as you type
           </p>
@@ -209,9 +230,15 @@ export function CaptureBox({ workspace, write, onCaptured, onNoList, autoFocus =
             ))}
           </div>
         )}
-        <Button type="submit" variant="primary" aria-disabled={empty} className="ml-auto aria-disabled:opacity-50">
-          {kind === "task" ? "Add task" : "Keep note"} <CornerDownLeft />
-        </Button>
+        {kind === "ask" ? (
+          <AgentButton type="submit" aria-disabled={empty} className="ml-auto aria-disabled:opacity-50">
+            Ask <CornerDownLeft />
+          </AgentButton>
+        ) : (
+          <Button type="submit" variant="primary" aria-disabled={empty} className="ml-auto aria-disabled:opacity-50">
+            {kind === "task" ? "Add task" : "Keep note"} <CornerDownLeft />
+          </Button>
+        )}
       </div>
     </form>
   );

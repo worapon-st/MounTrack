@@ -10,17 +10,17 @@ import { taskMenu } from "@/features/tasks/task-menu";
 import type { TasksProps } from "@/features/tasks/view-props";
 import type { Group } from "@/features/views/arrange";
 import { propertiesOf } from "@/features/views/properties";
-import { cn } from "@/lib/cn";
 import { useToday } from "@/lib/use-today";
 import { LiftedCard } from "./card";
 import { Column } from "./column";
 import { columnAt } from "./drop-target";
 import { useCardDrag } from "./use-card-drag";
 
+const noGhosts: never[] = [];
 const nothing: ReadonlySet<string> = new Set();
 
 /** Tasks as cards, one column for each group. */
-export function Board({ scope, groups, config, view, sorted }: TasksProps) {
+export function Board({ scope, groups, ghosts, config, view, sorted }: TasksProps) {
   const shell = useShell();
   const { workspace, run } = shell;
   const today = useToday();
@@ -95,17 +95,18 @@ export function Board({ scope, groups, config, view, sorted }: TasksProps) {
                 })
           }
         >
-          {/* The bar for the selection floats at the bottom, so the columns end above it. */}
+          {/* The agent bar, or the one for the selection, floats at the bottom, so the columns end above it. */}
           <div
             ref={board}
             data-board
-            className={cn("scroll-quiet flex h-full items-start overflow-x-auto px-6", view.selected.size > 0 ? "pb-21" : "pb-6")}
+            className="scroll-quiet flex h-full items-start overflow-x-auto px-6 pb-22"
           >
             <div className="flex max-h-full min-h-80 min-w-full gap-3">
               {groups.map((group, index) => (
                 <Column
                   key={group.id}
                   group={group}
+                  ghosts={ghosts.get(group.id) ?? noGhosts}
                   listId={group.by === "list" ? group.id : firstList.id}
                   inOneList={scope.kind === "list" || group.by === "list"}
                   workspace={workspace}

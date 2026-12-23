@@ -30,6 +30,13 @@ describe("the graph", () => {
     expect(graph().nodes.some((node) => node.id === unused)).toBe(false);
   });
 
+  it("draws a suggested link, and counts it for nothing", () => {
+    const suggested = [link(notes.id, report.id), link(plan.id, report.id)];
+    const { edges, near } = graph({ suggested });
+    expect(edges.filter((edge) => edge.suggested)).toEqual([{ from: notes.id, to: report.id, suggested: true }]);
+    expect(near.get(notes.id)?.map((node) => node.id)).toEqual([plan.id]);
+  });
+
   it("draws one line between two items, whichever links to the other", () => {
     const { edges, nodes, near } = graph();
     expect(edges).toHaveLength(4);
