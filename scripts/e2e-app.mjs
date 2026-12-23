@@ -221,20 +221,74 @@ async function aLinkSurvivesARenameAndARestart() {
   return `the link shows the new name, Thai was found, and exported links lead to one file each (${links.length})`;
 }
 
+/** The timer keeps counting while the app is closed, and what it counted is kept once it stops. */
+async function aRunningTimerSurvivesARestart() {
+  const first = await launch("timer");
+  const { keyboard } = first.page;
+  await first.page.getByRole("button", { name: "Create your first space" }).last().click();
+  await keyboard.type("Home");
+  await keyboard.press("Enter");
+  await first.page.getByRole("main").getByRole("button", { name: "Create list" }).click();
+  await keyboard.type("Garden");
+  await keyboard.press("Enter");
+  await expect(first.page.getByRole("tab", { selected: true })).toHaveText("Garden");
+  await keyboard.press("c");
+  await expect(first.page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await keyboard.type("Dig");
+  await keyboard.press("Enter");
+  await expect(first.page.getByRole("dialog", { name: "New task" })).toBeHidden();
+  await first.page.locator("[data-task]").filter({ hasText: "Dig" }).focus();
+  await keyboard.press("w");
+
+  const timer = (on) => on.getByRole("navigation", { name: "Main" }).getByRole("group", { name: "Timer" });
+  const clock = async (on) => {
+    const [, hours, minutes, seconds] = (await timer(on).textContent()).match(/^(?:(\d+):)?(\d+):(\d\d)/);
+    return Number(hours ?? 0) * 3600 + Number(minutes) * 60 + Number(seconds);
+  };
+  await expect(timer(first.page)).toContainText("Dig");
+  await expect.poll(() => clock(first.page)).toBeGreaterThan(0);
+  const started = Date.now() - (await clock(first.page)) * 1000;
+  await first.close();
+  await new Promise((resolve) => setTimeout(resolve, 4_000));
+
+  const second = await launch("timer");
+  await expect(timer(second.page)).toContainText("Dig");
+  const [shown, real] = [await clock(second.page), (Date.now() - started) / 1000];
+  expect(real).toBeGreaterThan(5);
+  expect(Math.abs(shown - real), `shown ${shown}s, really ${real}s`).toBeLessThan(2);
+  await second.page.screenshot({ path: "shots/real-app-timer.png" });
+  await timer(second.page).getByRole("button", { name: "Stop the timer" }).click();
+  await expect(timer(second.page)).toBeHidden();
+  await second.close();
+
+  const third = await launch("timer");
+  await expect(third.page.getByRole("tab", { selected: true })).toBeVisible();
+  await expect(timer(third.page)).toBeHidden();
+  await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
+  await expect(third.page.getByRole("button", { name: "Start the timer: 1m" })).toBeVisible();
+  await third.close();
+  return `it showed ${shown}s after a restart, ${real.toFixed(1)}s after it began, and stayed stopped once stopped`;
+}
+
 let failed = false;
+const scenarios = [
+  dataSurvivesARestart,
+  theOrderICreatedSurvivesARestart,
+  aLinkSurvivesARenameAndARestart,
+  aRunningTimerSurvivesARestart,
+  aDamagedDatabaseIsExplainedKeptAndRecovered,
+  aLostDatabaseComesBackFromABackup,
+];
+// Every window is a browser of its own, so more than three at once is too much for a small computer.
 await Promise.all(
-  [
-    dataSurvivesARestart,
-    theOrderICreatedSurvivesARestart,
-    aLinkSurvivesARenameAndARestart,
-    aDamagedDatabaseIsExplainedKeptAndRecovered,
-    aLostDatabaseComesBackFromABackup,
-  ].map(async (scenario) => {
-    try {
-      console.log(`pass  ${scenario.name}: ${await scenario()}`);
-    } catch (error) {
-      failed = true;
-      console.log(`FAIL  ${scenario.name}\n${error.stack}`);
+  [1, 2, 3].map(async () => {
+    for (let scenario = scenarios.shift(); scenario; scenario = scenarios.shift()) {
+      try {
+        console.log(`pass  ${scenario.name}: ${await scenario()}`);
+      } catch (error) {
+        failed = true;
+        console.log(`FAIL  ${scenario.name}\n${error.stack}`);
+      }
     }
   }),
 );

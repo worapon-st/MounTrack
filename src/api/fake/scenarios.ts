@@ -54,8 +54,8 @@ function demo(world: World) {
   for (const [title, status] of [["Spaces, folders and lists", 3], ["Tasks and statuses", 3], ["Custom field values", 0], ["Activity log", 0]] as const) {
     make.task(list, title, status, { parentId: migrations.id });
   }
-  const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), tags: [ux] });
-  make.task(list, "Choose the doc editor", 2, { priority: "normal", dueDate: day(-4) });
+  const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), estimateMinutes: 480, tags: [ux] });
+  const editor = make.task(list, "Choose the doc editor", 2, { priority: "normal", dueDate: day(-4), estimateMinutes: 120 });
   make.task(list, "Set up the Tauri project", 3, { priority: "high" });
   const spec = make.task(list, "Write the product spec", 3, { priority: "normal" });
 
@@ -68,6 +68,14 @@ function demo(world: World) {
     dueTime: "18:00",
     repeat: { rule: { every: "day", interval: 3 }, date: day(2) },
   });
+
+  // Together they are the bars in the picture of Today, with the timer at 42:18.
+  const DAY = 1440;
+  make.time(migrations, 90, 44);
+  for (const [task, ago, minutes] of [[dragging, 1, 37], [dragging, 2, 126], [editor, 3, 4], [editor, 4, 59], [dragging, 5, 147], [spec, 6, 89]] as const) {
+    make.time(task, minutes, ago * DAY + 30);
+  }
+  make.time(migrations, 42.3, null);
 
   const text = (id: string) => world.texts[id] ?? { body: "", updatedAt: "", versions: [] };
   const link = (to: { id: string; title: string }) => `[[${world.details[to.id] ? "task" : "doc"}:${to.id}|${to.title}]]`;

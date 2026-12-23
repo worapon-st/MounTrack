@@ -138,3 +138,16 @@ export function lastDayOf(key: string): number {
 
 /** Days since 1970, to count how far two days are apart. */
 export const dayNumber = (key: string): number => Date.parse(`${key}T00:00:00Z`) / 86_400_000;
+
+/** The first moment of a day on my own clock. */
+export function startOf(key: string): Date {
+  const { year, month, day } = split(key);
+  return new Date(year, month - 1, day);
+}
+
+/** The same as `parseDay`, for something that has happened: “fri” and “20 dec” are the last ones, not the next. */
+export function parsePastDay(input: string, today: string): string | null {
+  const day = parseDay(input, today);
+  if (!day || day <= today || /\d{4}|^\s*\+|tomorrow/i.test(input)) return day;
+  return /\d/.test(input) ? addMonths(day, -12) : addDays(day, -7);
+}

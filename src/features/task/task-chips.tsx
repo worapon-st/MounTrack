@@ -10,6 +10,7 @@ import { DueLabel } from "@/features/tasks/due-label";
 import { priorityNames } from "@/features/tasks/names";
 import { PropertyPicker } from "@/features/tasks/property-picker";
 import { StatusMark } from "@/features/tasks/status-mark";
+import { TimerChip } from "@/features/time/timer-chip";
 import { formatDue } from "@/lib/calendar";
 import { formatDuration } from "@/lib/duration";
 import { describeRule } from "@/lib/recurrence";
@@ -103,6 +104,7 @@ export function TaskChips({ task }: { task: Task }) {
           </span>
         ),
       )}
+      <TimerChip task={task} />
       {chip(
         "start",
         "Start date",

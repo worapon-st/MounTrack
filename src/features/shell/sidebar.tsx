@@ -8,6 +8,7 @@ import type { Scope } from "@/features/data/workspace";
 import { activeTarget, tabKey } from "@/features/tabs/tabs";
 import { existsIn, isItem, labelOf, pages, TargetIcon, type ItemTarget } from "@/features/tabs/targets";
 import { dueBy } from "@/features/today/due-by";
+import { TimerRow } from "@/features/time/timer-row";
 import { cn } from "@/lib/cn";
 import { useTiming } from "@/lib/motion";
 import { useToday } from "@/lib/use-today";
@@ -94,6 +95,7 @@ export function Sidebar() {
           <div className={cn(!collapsed && "pt-2")}>{pageRow("trash")}</div>
         </motion.div>
 
+        {workspace.structure.timer && <TimerRow timer={workspace.structure.timer} />}
         {pageRow("settings")}
         <SidebarRow
           strong

@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::{read, search};
+use super::{read, search, time};
 use crate::error::{AppError, Result};
 use crate::model::{Delta, ItemKind, ItemRef, LogAction};
 
@@ -106,6 +106,7 @@ pub(super) fn table(kind: ItemKind) -> &'static str {
         ItemKind::Resource => "resource",
         ItemKind::View => "saved_view",
         ItemKind::Doc => "doc",
+        ItemKind::TimeEntry => "time_entry",
     }
 }
 
@@ -294,6 +295,11 @@ impl Change<'_> {
                     self.tx
                         .query_row("SELECT task_id FROM checklist_item WHERE id = ?", [id], |r| r.get(0))?;
                 self.tasks.borrow_mut().insert(task);
+            }
+            // Its task shows the total, and the timer is part of the structure.
+            ItemKind::TimeEntry => {
+                self.tasks.borrow_mut().insert(time::task_of(self, id)?);
+                self.structure.set(true);
             }
             // The text of a doc is loaded apart from the tree.
             ItemKind::Doc if action == LogAction::Update && changed("body") => {

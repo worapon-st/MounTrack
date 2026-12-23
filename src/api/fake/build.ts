@@ -1,23 +1,26 @@
-import type { Doc, DocVersion, Field, Folder, List, Priority, Project, Space, Structure, Task, TaskDetail } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, List, Priority, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
 import { statusesOf } from "../predict";
 
 /** Everything the fake remembers. It is never changed in place, so Undo can keep old ones. */
 export interface World {
   structure: Structure;
   tasks: Task[];
-  details: Record<string, TaskDetail>;
+  details: Record<string, Omit<TaskDetail, "time">>;
   /** What is in each doc. */
   texts: Record<string, { body: string; updatedAt: string; versions: DocVersion[] }>;
   /** Which task came after a repeating one. */
   later: Record<string, string>;
+  /** The newest first. */
+  time: TimeEntry[];
 }
 
 export const emptyWorld: World = {
-  structure: { spaces: [], folders: [], lists: [], statuses: [], tags: [], fields: [], resources: [], views: [], docs: [] },
+  structure: { spaces: [], folders: [], lists: [], statuses: [], tags: [], fields: [], resources: [], views: [], docs: [], timer: null },
   tasks: [],
   details: {},
   texts: {},
   later: {},
+  time: [],
 };
 
 let made = 0;
@@ -105,6 +108,7 @@ export function builder(world: World) {
         dueDate: null,
         dueTime: null,
         estimateMinutes: null,
+        trackedSeconds: 0,
         repeat: null,
         sortKey: nextKey(),
         createdAt: at,
@@ -124,6 +128,15 @@ export function builder(world: World) {
       structure.docs.push(doc);
       world.texts[doc.id] = { body, updatedAt: at, versions: [] };
       return doc;
+    },
+    /** Work that ended so many minutes ago, or the timer when that is null. */
+    time(task: Task, minutes: number, endedAgo: number | null) {
+      const at = (ago: number) => new Date(Date.now() - ago * 60_000).toISOString();
+      const entry = { id: nextId("time"), taskId: task.id, startedAt: at(minutes + (endedAgo ?? 0)), endedAt: endedAgo === null ? null : at(endedAgo) };
+      world.time.push(entry);
+      world.time.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+      if (entry.endedAt) task.trackedSeconds += minutes * 60;
+      else structure.timer = entry;
     },
     step(task: Task, text: string, done: boolean) {
       world.details[task.id]?.checklist.push({ id: nextId("step"), text, done, sortKey: nextKey() });

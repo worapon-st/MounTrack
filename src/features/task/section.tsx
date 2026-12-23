@@ -1,21 +1,19 @@
 import type { ReactNode } from "react";
 
-type SectionProps = { title: string; done: number; total: number; children: ReactNode };
+type SectionProps = { title: string; note?: string | undefined; children: ReactNode };
 
-/** Subtasks 2 of 4, and what is in it. */
-export function Section({ title, done, total, children }: SectionProps) {
+/** Subtasks 2 of 4, and what is in it. The note is the quiet part of the title. */
+export function Section({ title, note, children }: SectionProps) {
   return (
     <section aria-label={title} className="grid grid-cols-1 gap-1.5">
       <h2 className="text-section">
         {title}
-        {total > 0 && (
-          <span className="font-normal text-muted-foreground tabular-nums">
-            {" "}
-            {done} of {total}
-          </span>
-        )}
+        {note && <span className="font-normal text-muted-foreground tabular-nums"> {note}</span>}
       </h2>
       <div>{children}</div>
     </section>
   );
 }
+
+/** 2 of 4, or nothing when there are none. */
+export const countOf = (done: number, total: number) => (total > 0 ? `${done} of ${total}` : undefined);

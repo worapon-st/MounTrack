@@ -42,6 +42,10 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "display", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await page.getByRole("button", { name: "Display" }).click()) },
   { name: "due-date", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "j", "d")) },
   { name: "repeat", scenario: "demo", open: async (page) => (await openPlace(page, "Chores", "3"), await press(page, "j", "r")) },
+  { name: "time", scenario: "demo", open: (page) => openTime(page) },
+  { name: "time-1024", scenario: "demo", width: 1024, open: (page) => openTime(page) },
+  { name: "time-empty", scenario: "space", open: (page) => openTime(page) },
+  { name: "time-add", scenario: "demo", open: async (page) => (await choose(page, "Write SQLite"), await page.getByRole("button", { name: "Add time" }).click()) },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
   { name: "trash", scenario: "demo", open: deleteSome },
@@ -65,6 +69,11 @@ async function choose(page: Page, text: string) {
   await page.keyboard.press("Control+KeyK");
   await page.keyboard.type(text);
   await page.keyboard.press("Enter");
+}
+async function openTime(page: Page) {
+  await page.keyboard.press("Control+KeyK");
+  await page.keyboard.type("time");
+  await page.getByRole("option", { name: "Time", exact: true }).click();
 }
 async function press(page: Page, ...keys: string[]) {
   for (const key of keys) await page.keyboard.press(key);

@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import { useToday } from "@/lib/use-today";
 import { AddLine } from "./add-line";
 import { Rows } from "./rows";
-import { Section } from "./section";
+import { countOf, Section } from "./section";
 
 const none: Task[] = [];
 
@@ -28,7 +28,7 @@ export function Subtasks({ task, autoFocus }: { task: Task; autoFocus: boolean }
       (error: { message: string }) => error.message,
     );
   return (
-    <Section title="Subtasks" done={subtasks.filter((subtask) => isClosed(workspace, subtask)).length} total={subtasks.length}>
+    <Section title="Subtasks" note={countOf(subtasks.filter((subtask) => isClosed(workspace, subtask)).length, subtasks.length)}>
       <Rows
         label="Subtasks"
         items={subtasks}

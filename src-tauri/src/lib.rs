@@ -48,6 +48,7 @@ pub fn run() {
             commands::load_doc_versions,
             commands::load_backlinks,
             commands::load_links,
+            commands::load_time,
             commands::search,
             commands::export_files,
             commands::write,

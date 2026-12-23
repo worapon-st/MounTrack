@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { api, type ItemRef } from "@/api";
+import { addDays, startOf } from "@/lib/calendar";
 
 // All tasks are kept in memory, so views open and filter without asking again.
 // Comparing thousands of them piece by piece on every edit would cost more than it saves.
@@ -16,7 +17,14 @@ export const trashQuery = queryOptions({ queryKey: ["trash"], queryFn: api.load.
 export const changesQuery = (item: ItemRef) =>
   queryOptions({ queryKey: ["changes", item.kind, item.id], queryFn: () => api.load.changes(item) });
 
-/** The description and checklist of one task. */
+/** The time tracked on these days, the last one included. */
+export const timeQuery = (from: string, to: string) =>
+  queryOptions({
+    queryKey: ["time", from, to],
+    queryFn: () => api.load.time(startOf(from).toISOString(), startOf(addDays(to, 1)).toISOString()),
+  });
+
+/** The description, checklist and time of one task. */
 export function useTaskDetail(id: string) {
   return useQuery(taskQuery(id));
 }

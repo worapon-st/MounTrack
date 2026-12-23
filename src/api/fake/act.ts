@@ -3,6 +3,7 @@ import type { Action, AppError, DocEdit, ItemRef, LogAction, ProjectEdit, Struct
 import { nextId, nextKey, plainProject, type World } from "./build";
 import { actOnDoc } from "./docs";
 import { finishRepeats } from "./repeat";
+import { actOnTime, stopHidden, withTime } from "./time";
 
 /** What was deleted, with all it took along, so it can come back. */
 export interface Deleted {
@@ -20,6 +21,9 @@ export interface Outcome {
   label: { action: LogAction; kind: ItemRef["kind"]; name: string; count: number };
 }
 
+/** The parts of the structure that are lists. */
+type Lists = Exclude<keyof Structure, "timer">;
+
 const refuse = (message: string): never => {
   const error: AppError = { kind: "invalid", message };
   // The real service rejects with this plain object too.
@@ -31,9 +35,14 @@ const clean = (text: string, complaint: string) => text.trim().replace(/\s+/g, "
 
 /** The parts of the service the UI tests need. Rust tests cover the real rules. */
 export function act(world: World, action: Action): Outcome {
+  const outcome = run(world, action);
+  return { ...outcome, world: stopHidden(world, outcome.world) };
+}
+
+function run(world: World, action: Action): Outcome {
   const { structure, tasks, details } = world;
   const label = (kind: ItemRef["kind"], name: string, act: LogAction = "create", count = 1) => ({ action: act, kind, name, count });
-  const add = <K extends keyof Structure>(key: K, item: Structure[K][number]): World => ({
+  const add = <K extends Lists>(key: K, item: Structure[K][number]): World => ({
     ...world,
     structure: { ...structure, [key]: [...structure[key], item] },
   });
@@ -107,6 +116,7 @@ export function act(world: World, action: Action): Outcome {
         dueDate: null,
         dueTime: null,
         estimateMinutes: null,
+        trackedSeconds: 0,
         repeat: null,
         sortKey: nextKey(),
         createdAt: at,
@@ -249,7 +259,10 @@ export function act(world: World, action: Action): Outcome {
       return {
         id: null,
         label: label(first?.kind ?? "task", first ? nameOf(world, first) : "", "delete", action.items.length),
-        world: predicted(without),
+        world: withTime(
+          predicted(without),
+          without.time.filter((entry) => !action.items.some(({ id }) => id === entry.id)),
+        ),
       };
     }
     case "place": {
@@ -273,6 +286,14 @@ export function act(world: World, action: Action): Outcome {
     case "appendToDoc": {
       const done = actOnDoc(withTags(world, action.kind === "editDoc" ? cleanTags(action.edits) : []), cleanDoc(action), refuse);
       return { id: done.id, label: label("doc", done.title, action.kind === "createDoc" ? "create" : "update"), world: done.world };
+    }
+    case "startTimer":
+    case "stopTimer":
+    case "addTime":
+    case "editTime": {
+      const done = actOnTime(world, action, refuse);
+      const verb = action.kind === "startTimer" || action.kind === "addTime" ? "create" : "update";
+      return { id: done.id, label: label("timeEntry", nameOf(world, { kind: "task", id: done.taskId }), verb), world: done.world };
     }
     case "restore":
     case "emptyTrash":
@@ -322,15 +343,19 @@ function withSteps(world: World, taskId: string, update: (steps: Steps) => Steps
   };
 }
 
-export function nameOf({ structure, tasks, details }: World, { kind, id }: ItemRef): string {
+export function nameOf({ structure, tasks, details, time }: World, { kind, id }: ItemRef): string {
+  if (kind === "timeEntry") {
+    const taskId = time.find((entry) => entry.id === id)?.taskId;
+    return tasks.find((task) => task.id === taskId)?.title ?? "";
+  }
   if (kind === "task") return tasks.find((task) => task.id === id)?.title ?? "";
   if (kind === "checklistItem") {
     return Object.values(details).flatMap((detail) => detail.checklist).find((step) => step.id === id)?.text ?? "";
   }
-  const named = [...Object.values(structure).flat(), ...structure.fields.flatMap((field) => field.options)];
+  const named = [...listsOf(structure).flatMap((key) => structure[key] as { id: string; name?: string | null; title?: string }[]), ...structure.fields.flatMap((field) => field.options)];
   const found = named.find((item) => item.id === id);
   if (!found) return "";
-  return "title" in found ? found.title : (found.name ?? "");
+  return ("title" in found ? found.title : found.name) ?? "";
 }
 
 export function placeOf({ structure, tasks }: World, { kind, id }: ItemRef): string {
@@ -346,9 +371,14 @@ export function placeOf({ structure, tasks }: World, { kind, id }: ItemRef): str
 export function bringBack(world: World, from: World): World {
   const merge = <T extends { id: string }>(now: T[], then: T[]) => [...now, ...then.filter((item) => !now.some(({ id }) => id === item.id))];
   const structure = { ...world.structure };
-  for (const key of Object.keys(structure) as (keyof Structure)[]) {
+  for (const key of listsOf(structure)) {
     Object.assign(structure, { [key]: merge<{ id: string }>(structure[key], from.structure[key]) });
   }
   for (const key of ["spaces", "folders", "lists", "statuses", "fields", "docs"] as const) structure[key].sort(bySortKey);
-  return { ...world, structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
+  const all = { ...world, structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
+  // A timer that was deleted comes back stopped.
+  const ended = from.time.map((entry) => ({ ...entry, endedAt: entry.endedAt ?? new Date().toISOString() }));
+  return withTime(all, merge(world.time, ended).sort((a, b) => b.startedAt.localeCompare(a.startedAt)));
 }
+
+const listsOf = (structure: Structure) => (Object.keys(structure) as (keyof Structure)[]).filter((key) => key !== "timer");

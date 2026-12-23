@@ -1,4 +1,4 @@
-import { ListChecks, ListPlus } from "lucide-react";
+import { Clock, ListChecks, ListPlus } from "lucide-react";
 import { useState, type Ref } from "react";
 import type { Task } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { ErrorState, Loading } from "@/components/ui/state";
 import { useTaskDetail } from "@/features/data/queries";
 import { linkCount, LinkedFrom, useBacklinks } from "@/features/docs/linked-from";
 import { useWorkspace } from "@/features/shell/shell-context";
+import { TimeSection } from "@/features/time/time-section";
 import { cn } from "@/lib/cn";
 import { Checklist } from "./checklist";
 import { Description } from "./description";
@@ -28,9 +29,10 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
   const edit = useEditTask(task.id);
   const { data: detail, error, refetch } = useTaskDetail(task.id);
   /** A part that is empty shows after it was asked for. */
-  const [opened, setOpened] = useState<"subtasks" | "checklist" | null>(null);
+  const [opened, setOpened] = useState<"subtasks" | "checklist" | "time" | null>(null);
   const hasSubtasks = task.parentId === null && (workspace.subtasks.has(task.id) || opened === "subtasks");
   const hasChecklist = (detail?.checklist.length ?? 0) > 0 || opened === "checklist";
+  const hasTime = (detail?.time.length ?? 0) > 0 || opened === "time";
   const canHaveSubtasks = task.parentId === null && !hasSubtasks;
 
   return (
@@ -57,7 +59,8 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
       )}
       {hasSubtasks && <Subtasks task={task} autoFocus={opened === "subtasks"} />}
       {detail && hasChecklist && <Checklist taskId={task.id} items={detail.checklist} autoFocus={opened === "checklist"} />}
-      {detail && (canHaveSubtasks || !hasChecklist) && (
+      {detail && hasTime && <TimeSection task={task} entries={detail.time} opened={opened === "time" && detail.time.length === 0} />}
+      {detail && (canHaveSubtasks || !hasChecklist || !hasTime) && (
         <div className="-ml-2.5 flex flex-wrap gap-1">
           {canHaveSubtasks && (
             <Button variant="ghost" size="sm" onClick={() => setOpened("subtasks")}>
@@ -67,6 +70,11 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
           {!hasChecklist && (
             <Button variant="ghost" size="sm" onClick={() => setOpened("checklist")}>
               <ListChecks /> Add a checklist
+            </Button>
+          )}
+          {!hasTime && (
+            <Button variant="ghost" size="sm" onClick={() => setOpened("time")}>
+              <Clock /> Add time
             </Button>
           )}
         </div>

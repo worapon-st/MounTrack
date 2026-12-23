@@ -54,9 +54,12 @@ export async function realApp(build) {
 
     const goAway = async (ask) => {
       // The window goes away under it, so the call itself may not report back.
-      await ask().catch(() => undefined);
+      const refused = await ask().then(
+        () => "",
+        (error) => error.message,
+      );
       const code = await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 8_000, "still running"))]);
-      expect(code, "closing the window should quit the app").toBe(0);
+      expect(code, `closing the window should quit the app. ${refused}`).toBe(0);
       await browser.close().catch(() => undefined);
     };
     const close = () => goAway(() => page.getByTitle("Close Workbench").click({ timeout: 3_000 }));

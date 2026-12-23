@@ -15,6 +15,7 @@ mod search;
 mod statuses;
 mod tags;
 mod tasks;
+mod time;
 mod trash;
 mod undo;
 mod views;
@@ -28,6 +29,7 @@ pub use docs::{detail as doc_detail, versions as doc_versions};
 pub use links::{all as links, backlinks};
 pub use read::{changes, structure, task_detail, tasks};
 pub use search::search;
+pub use time::between as time_between;
 pub use trash::list as trash;
 pub use undo::{redo, undo};
 
@@ -69,6 +71,10 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
         Action::CreateView { scope, layout, name, config } => {
             return views::create(change, scope, *layout, name, config).map(Some);
         }
+        Action::StartTimer { task_id } => return time::start(change, task_id).map(Some),
+        Action::AddTime { task_id, started_at, ended_at } => {
+            return time::add(change, task_id, started_at, ended_at).map(Some);
+        }
         Action::CreateDoc { parent_id, title, body } => {
             return docs::create(change, parent_id.as_deref(), title, body).map(Some);
         }
@@ -83,6 +89,10 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
         Action::EditProject { item, edits } => places::edit(change, item, edits)?,
         Action::EditTasks { ids, edits } => tasks::edit(change, ids, edits)?,
         Action::EditChecklistItem { id, text, done } => tasks::edit_step(change, id, text, *done)?,
+        Action::StopTimer => time::stop(change)?,
+        Action::EditTime { id, started_at, ended_at } => {
+            time::edit(change, id, started_at, ended_at.as_deref())?;
+        }
         Action::SetStatusCategory { id, category } => statuses::set_category(change, id, *category)?,
         Action::DeleteStatus { id, replacement } => statuses::delete(change, id, replacement)?,
         Action::SetOwnStatuses { list_id, own } => statuses::set_own(change, list_id, *own)?,
@@ -107,7 +117,7 @@ fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
         ItemKind::Resource => "link",
         ItemKind::View => "view",
         ItemKind::Tag => return tags::rename(change, &item.id, name),
-        ItemKind::Task | ItemKind::ChecklistItem | ItemKind::Doc => {
+        ItemKind::Task | ItemKind::ChecklistItem | ItemKind::Doc | ItemKind::TimeEntry => {
             return Err(AppError::invalid("That has a title, not a name."));
         }
     };

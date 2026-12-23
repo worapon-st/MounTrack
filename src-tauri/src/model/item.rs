@@ -18,6 +18,7 @@ pub enum ItemKind {
     Resource,
     View,
     Doc,
+    TimeEntry,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -177,6 +178,8 @@ pub struct Structure {
     pub resources: Vec<Resource>,
     pub views: Vec<super::SavedView>,
     pub docs: Vec<super::Doc>,
+    /// The timer that runs, if any.
+    pub timer: Option<super::TimeEntry>,
 }
 
 /// One task as every list, board and search shows it.
@@ -195,6 +198,8 @@ pub struct Task {
     /// `HH:MM` on my own clock.
     pub due_time: Option<String>,
     pub estimate_minutes: Option<u32>,
+    /// Without the timer that runs.
+    pub tracked_seconds: u32,
     pub repeat: Option<super::Repeat>,
     pub sort_key: String,
     pub created_at: String,
@@ -221,6 +226,8 @@ pub struct ChecklistItem {
 pub struct TaskDetail {
     pub description: String,
     pub checklist: Vec<ChecklistItem>,
+    /// The newest first, with the timer that runs.
+    pub time: Vec<super::TimeEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]

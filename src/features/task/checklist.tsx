@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { AddLine } from "./add-line";
 import { InlineText } from "./inline-text";
 import { Rows } from "./rows";
-import { Section } from "./section";
+import { countOf, Section } from "./section";
 import { complain, useChangeDetail } from "./use-changes";
 
 type ChecklistProps = { taskId: string; items: ChecklistItem[]; autoFocus: boolean };
@@ -37,7 +37,7 @@ export function Checklist({ taskId, items, autoFocus }: ChecklistProps) {
     ).then(complain);
 
   return (
-    <Section title="Checklist" done={items.filter((item) => item.done).length} total={items.length}>
+    <Section title="Checklist" note={countOf(items.filter((item) => item.done).length, items.length)}>
       <Rows label="Checklist" items={items} onPlace={place}>
         {(item, moves) => (
           <StepRow

@@ -29,6 +29,7 @@ import {
   Search,
   SignalHigh,
   SquareCheck,
+  Timer,
   Sun,
   Trash2,
   Undo2,
@@ -41,6 +42,7 @@ import { projectViews } from "@/features/project/views";
 import type { Property, Shell } from "@/features/shell/shell-context";
 import { activeTarget, closeTab, stepTab } from "@/features/tabs/tabs";
 import { pages } from "@/features/tabs/targets";
+import { stopTimer, toggleTimer } from "@/features/time/use-timer";
 import type { Shortcut } from "./shortcut";
 import { viewKeys, type ViewKeys } from "./view-keys";
 
@@ -105,6 +107,15 @@ function taskCommands(shell: Shell): AppCommand[] {
     pick("repeat", "Repeat", Repeat, "KeyR"),
     pick("tags", "Set tags", Hash, "KeyT"),
     pick("list", "Move to another list", FolderInput, "KeyM"),
+    {
+      ...task("timer", "Start or stop the timer", Timer, [key("KeyW")], () => undefined),
+      available: () => targets().length > 0 || shell.workspace.structure.timer !== null,
+      run: () => {
+        const [id] = targets();
+        if (id) toggleTimer(shell, id);
+        else stopTimer(shell);
+      },
+    },
     task("rename", "Rename task", Pencil, [key("F2")], ([id = ""]) => {
       const { rename } = viewKeys();
       if (rename) rename();
@@ -226,7 +237,7 @@ function viewCommands(shell: Shell): AppCommand[] {
 }
 
 function pageCommands(shell: Shell): AppCommand[] {
-  return (["today", "projects", "docs", "graph", "chat", "trash", "settings", "components"] as const).map((kind) => ({
+  return (["today", "projects", "docs", "graph", "chat", "time", "trash", "settings", "components"] as const).map((kind) => ({
     id: `go-${kind}`,
     title: pages[kind].label,
     group: "Go to",

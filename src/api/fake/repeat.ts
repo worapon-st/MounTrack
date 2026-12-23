@@ -43,6 +43,7 @@ function copy(world: World, task: Task, days: number, more: Partial<Task>): [Wor
     startDate: shift(task.startDate),
     dueDate: shift(task.dueDate),
     checklistDone: 0,
+    trackedSeconds: 0,
     sortKey: nextKey(),
     createdAt: at,
     updatedAt: at,

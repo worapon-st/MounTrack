@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::change::{from_word, gone, word};
-use super::{docs, statuses};
+use super::{docs, statuses, time};
 use crate::error::{AppError, Result};
 use crate::model::{
     ChangeLine, ChecklistItem, Field, FieldOption, FieldType, FieldValue, Folder, ItemKind, ItemRef, List,
@@ -123,6 +123,7 @@ pub fn structure(conn: &Connection) -> Result<Structure> {
         )?,
         views: views(conn)?,
         docs: docs::tree(conn)?,
+        timer: time::running(conn)?,
     })
 }
 
@@ -194,6 +195,17 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
         repeats.insert(task, Repeat { rule: serde_json::from_str(&rule)?, date });
     }
 
+    let mut tracked: HashMap<String, u32> = HashMap::new();
+    let mut query = conn.prepare_cached(&format!(
+        "SELECT task_id, CAST(round(sum(unixepoch(ended_at, 'subsec') - unixepoch(started_at, 'subsec'))) AS INTEGER)
+         FROM time_entry {} AND ended_at IS NOT NULL AND deleted_at IS NULL GROUP BY task_id",
+        some("task_id")
+    ))?;
+    for row in query.query_map([&ids], |row| Ok((row.get(0)?, row.get(1)?)))? {
+        let (task, seconds) = row?;
+        tracked.insert(task, seconds);
+    }
+
     let mut query = conn.prepare_cached(&format!(
         "SELECT id, list_id, parent_id, title, status_id, priority, start_date, due_date, due_time, estimate_minutes,
                 sort_key, created_at, updated_at
@@ -216,6 +228,7 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
             sort_key: row.get(10)?,
             created_at: row.get(11)?,
             updated_at: row.get(12)?,
+            tracked_seconds: tracked.remove(&id).unwrap_or_default(),
             repeat: repeats.remove(&id),
             tags: tags.remove(&id).unwrap_or_default(),
             fields: fields.remove(&id).unwrap_or_default(),
@@ -240,7 +253,7 @@ pub fn task_detail(conn: &Connection, id: &str) -> Result<TaskDetail> {
             Ok(ChecklistItem { id: row.get(0)?, text: row.get(1)?, done: row.get(2)?, sort_key: row.get(3)? })
         })?
         .collect::<rusqlite::Result<_>>()?;
-    Ok(TaskDetail { description, checklist })
+    Ok(TaskDetail { description, checklist, time: time::of_task(conn, id)? })
 }
 
 /// The last ten things that happened to the tasks of a folder or a list. What was

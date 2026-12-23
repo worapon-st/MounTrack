@@ -28,3 +28,6 @@ export function formatDay(date: Date, today = new Date()): string {
   const day = short.format(date);
   return date.getFullYear() === today.getFullYear() ? day : `${day} ${date.getFullYear()}`;
 }
+
+/** 08:00 on my own clock. */
+export const formatTime = (moment: string | number): string => time.format(new Date(moment));

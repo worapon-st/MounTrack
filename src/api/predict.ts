@@ -48,15 +48,25 @@ export function predict(data: Data, action: Action): Data {
         : [...structure.views, { id: "pending", scope, layout, name: null, config, sortKey: "" }];
       return { tasks, structure: { ...structure, views } };
     }
+    case "startTimer": {
+      if (structure.timer?.taskId === action.taskId) return data;
+      const timer = { id: "pending", taskId: action.taskId, startedAt: new Date().toISOString(), endedAt: null };
+      return { structure: { ...structure, timer }, tasks: withTimerDone(data) };
+    }
+    case "stopTimer":
+      return { structure: { ...structure, timer: null }, tasks: withTimerDone(data) };
     case "delete": {
       const gone = new Set(action.items.map((item) => item.id));
       const keep = <T extends { id: string }>(items: T[]) => items.filter((item) => !gone.has(item.id));
       const lists = keep(structure.lists).filter((list) => !gone.has(list.spaceId) && !gone.has(list.folderId ?? ""));
       const live = new Set(lists.map((list) => list.id));
       const docs = without(structure.docs, gone);
+      const left = keep(tasks).filter((task) => live.has(task.listId) && !gone.has(task.parentId ?? ""));
+      const { timer } = structure;
       return {
         structure: {
           ...structure,
+          timer: timer && !gone.has(timer.id) && left.some((task) => task.id === timer.taskId) ? timer : null,
           spaces: keep(structure.spaces),
           folders: keep(structure.folders).filter((folder) => !gone.has(folder.spaceId)),
           lists,
@@ -66,12 +76,19 @@ export function predict(data: Data, action: Action): Data {
           views: keep(structure.views),
           docs,
         },
-        tasks: keep(tasks).filter((task) => live.has(task.listId) && !gone.has(task.parentId ?? "")),
+        tasks: left,
       };
     }
     default:
       return data;
   }
+}
+
+/** The time of the timer that stops now belongs to its task. */
+function withTimerDone({ structure: { timer }, tasks }: Data): Task[] {
+  if (!timer) return tasks;
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(timer.startedAt)) / 1000));
+  return tasks.map((task) => (task.id === timer.taskId ? { ...task, trackedSeconds: task.trackedSeconds + seconds } : task));
 }
 
 /** A doc goes with the doc around it. */

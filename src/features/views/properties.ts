@@ -98,6 +98,7 @@ export function propertiesOf(workspace: Workspace, scope: Scope): ViewProperty[]
     { by: "start", name: "Start date", kind: "date", read: (task) => task.startDate },
     { by: "steps", name: "Steps", kind: "number", read: (task) => progressOf(workspace, task).total || null },
     { by: "estimate", name: "Estimate", kind: "number", read: (task) => task.estimateMinutes },
+    { by: "tracked", name: "Time tracked", kind: "number", read: (task) => Math.round(task.trackedSeconds / 60) || null },
     {
       by: "tags",
       name: "Tags",

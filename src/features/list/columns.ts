@@ -6,6 +6,8 @@ const widths: Record<string, number> = {
   due: 148,
   start: 128,
   estimate: 92,
+  tracked: 144,
+  left: 116,
   steps: 84,
   tags: 184,
   list: 148,

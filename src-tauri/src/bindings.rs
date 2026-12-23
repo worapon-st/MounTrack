@@ -53,6 +53,7 @@ fn render() -> String {
         model::Structure,
         model::RepeatRule,
         model::Repeat,
+        model::TimeEntry,
         model::Task,
         model::ChecklistItem,
         model::TaskDetail,

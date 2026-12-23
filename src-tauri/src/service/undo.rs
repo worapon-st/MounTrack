@@ -64,10 +64,11 @@ fn take_back(conn: &mut Connection, mode: Mode, which: &str) -> Result<Option<Re
         let column = match kind {
             ItemKind::Task | ItemKind::Doc => "title",
             ItemKind::ChecklistItem => "text",
+            ItemKind::TimeEntry => "(SELECT title FROM task WHERE id = task_id)",
             _ => "name",
         };
-        let row = change.row(kind, &main.item.id, column)?.unwrap_or_default();
-        name = row.get(column).and_then(Value::as_str).unwrap_or_default().into();
+        let row = change.row(kind, &main.item.id, &format!("{column} AS name"))?.unwrap_or_default();
+        name = row.get("name").and_then(Value::as_str).unwrap_or_default().into();
         Ok(None)
     })?;
     Ok(Some(Reverted { action, kind, name, count, delta }))
@@ -96,7 +97,8 @@ fn rank(step: &Step) -> u8 {
         (_, LogAction::Purge) => 0,
         (ItemKind::Status, LogAction::Delete | LogAction::Restore) => 1,
         (ItemKind::Space | ItemKind::Folder | ItemKind::List | ItemKind::Field, _) => 2,
-        (ItemKind::Task | ItemKind::Doc, _) => 3,
+        // Starting a timer stops the one before.
+        (ItemKind::Task | ItemKind::Doc, _) | (ItemKind::TimeEntry, LogAction::Create) => 3,
         (ItemKind::Tag | ItemKind::Status, _) => 5,
         _ => 4,
     }

@@ -18,6 +18,7 @@ import type {
   TabTarget,
   Task,
   TaskDetail,
+  TimeEntry,
   TrashItem,
 } from "./types.gen";
 
@@ -38,6 +39,8 @@ export interface Api {
     backlinks(item: ItemRef): Promise<Backlink[]>;
     /** Every link there is, for the graph. */
     links(): Promise<Link[]>;
+    /** The time tracked between two moments, with every entry that has a part in it. */
+    time(from: string, to: string): Promise<TimeEntry[]>;
   };
   /** Finds words in titles, descriptions and docs. Thai needs no spaces. */
   search(text: string): Promise<SearchHit[]>;

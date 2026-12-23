@@ -7,9 +7,11 @@ import { fitting, widthOf } from "@/features/list/columns";
 import { useWorkspace } from "@/features/shell/shell-context";
 import { TaskMenuArea } from "@/features/tasks/task-menu-area";
 import type { TaskView } from "@/features/tasks/use-task-view";
-import { propertiesOf } from "@/features/views/properties";
+import { propertiesOf, type ViewProperty } from "@/features/views/properties";
 
-const shown = ["list", "estimate", "due", "priority"];
+/** The ones that say what is urgent come first, because the last ones go when there is less room. */
+const shown = ["left", "due", "priority", "list"];
+const timeLeft: ViewProperty = { by: "left", name: "Time left", kind: "number", read: (task) => task.estimateMinutes };
 
 type DoTodayProps = { tasks: Task[]; view: TaskView; width: number; today: string; more: ReturnType<typeof useShown>["more"] };
 
@@ -21,7 +23,7 @@ export function DoToday({ tasks, view, width, today, more }: DoTodayProps) {
     const [space] = workspace.structure.spaces;
     const properties = space ? propertiesOf(workspace, { kind: "space", id: space.id }) : [];
     return fitting(
-      shown.flatMap((by) => properties.find((property) => property.by === by) ?? []),
+      shown.flatMap((by) => (by === "left" ? timeLeft : properties.find((property) => property.by === by)) ?? []),
       width,
     );
   }, [workspace, width]);

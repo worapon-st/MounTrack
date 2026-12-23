@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::change::{Change, Row, gone, row, word};
 use super::places::{check_dates, checked_day};
-use super::{check, fields, order, repeat, statuses, tags};
+use super::{check, fields, order, repeat, statuses, tags, time};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, Status, StatusCategory, TaskEdit};
 
@@ -35,7 +35,7 @@ pub(super) fn create(
         "sort_key": order::last(change, ItemKind::Task)?,
     };
     let id = change.insert_with(ItemKind::Task, values, |id| edit_all(change, &[id.into()], edits))?;
-    if is_done(change, &id)? {
+    if category_of(change, &id)? == StatusCategory::Done {
         repeat::finished(change, &id)?;
     }
     Ok(id)
@@ -47,26 +47,33 @@ fn valid_title(title: &str) -> Result<String> {
 
 /// Makes the same edits to every task. Moving several keeps them in the given order.
 pub(super) fn edit(change: &Change, ids: &[String], edits: &[TaskEdit]) -> Result<()> {
-    let mut open = Vec::new();
+    let mut before = Vec::new();
     if edits.iter().any(|edit| matches!(edit, TaskEdit::Status(_) | TaskEdit::Category(_))) {
         for id in ids {
-            if !open.contains(&id) && !is_done(change, id)? {
-                open.push(id);
+            if !before.iter().any(|(known, _)| *known == id) {
+                before.push((id, category_of(change, id)?));
             }
         }
     }
     edit_all(change, ids, edits)?;
-    for id in open {
-        if is_done(change, id)? {
+    for (id, before) in before {
+        let now = category_of(change, id)?;
+        if now == before {
+            continue;
+        }
+        if now == StatusCategory::Done {
             repeat::finished(change, id)?;
+        }
+        if matches!(now, StatusCategory::Done | StatusCategory::Cancelled) {
+            time::stop_on(change, id)?;
         }
     }
     Ok(())
 }
 
-fn is_done(change: &Change, task: &str) -> Result<bool> {
+fn category_of(change: &Change, task: &str) -> Result<StatusCategory> {
     let status = change.text(ItemKind::Task, task, "status_id")?.ok_or_else(gone)?;
-    Ok(statuses::one(change.tx, &status)?.category == StatusCategory::Done)
+    Ok(statuses::one(change.tx, &status)?.category)
 }
 
 fn edit_all(change: &Change, ids: &[String], edits: &[TaskEdit]) -> Result<()> {

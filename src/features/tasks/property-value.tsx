@@ -1,9 +1,10 @@
-import { Hash, Link, ListChecks, SquareCheck, Timer } from "lucide-react";
+import { Gauge, Hash, Link, ListChecks, SquareCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Field, FieldValue, Task } from "@/api";
 import { PriorityIcon } from "@/components/ui/priority-icon";
 import { isClosed, progressOf, type Workspace } from "@/features/data/workspace";
 import { TargetIcon } from "@/features/tabs/targets";
+import { TimeLeft, TrackedValue } from "@/features/time/time-value";
 import { dayOf, formatDue } from "@/lib/calendar";
 import { formatDuration } from "@/lib/duration";
 import { DueLabel } from "./due-label";
@@ -54,8 +55,12 @@ export function PropertyValue({ by, task, workspace, today, limit = Infinity }: 
       );
     case "estimate":
       return (
-        task.estimateMinutes && <Item icon={<Timer aria-hidden className={small} />}>{formatDuration(task.estimateMinutes)}</Item>
+        task.estimateMinutes && <Item icon={<Gauge aria-hidden className={small} />}>{formatDuration(task.estimateMinutes)}</Item>
       );
+    case "tracked":
+      return <TrackedValue task={task} />;
+    case "left":
+      return <TimeLeft task={task} />;
     case "list":
       return (
         <Item icon={<TargetIcon target={{ kind: "list", id: task.listId }} workspace={workspace} className={small} />}>

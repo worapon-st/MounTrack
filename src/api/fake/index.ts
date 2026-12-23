@@ -91,7 +91,7 @@ export function createFakeApi(name = "empty"): Api {
     load: {
       structure: () => answer(() => world.structure, failLoad),
       tasks: () => answer(() => world.tasks, failLoad),
-      task: (id) => answer(() => world.details[id] ?? { description: "", checklist: [] }, failLoad),
+      task: (id) => answer(() => ({ ...(world.details[id] ?? { description: "", checklist: [] }), time: world.time.filter((entry) => entry.taskId === id) }), failLoad),
       changes: ({ id }) =>
         answer(() => {
           const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
@@ -106,6 +106,8 @@ export function createFakeApi(name = "empty"): Api {
       versions: (id) => answer(() => world.texts[id]?.versions ?? []),
       backlinks: (item) => answer(() => backlinksTo(world, item)),
       links: () => answer(() => linksIn(world), failLoad),
+      time: (from, to) =>
+        answer(() => world.time.filter((entry) => entry.startedAt < to && (entry.endedAt === null || entry.endedAt > from)), failLoad),
     },
     search: (text) => answer(() => searchIn(world, text)),
     files: {

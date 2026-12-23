@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Hash, Link, ListChecks, PanelsTopLeft, RotateCcw, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react";
+import { FileText, Hash, Link, ListChecks, PanelsTopLeft, RotateCcw, SlidersHorizontal, Timer, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AppError, ItemKind, TrashItem } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ const icons: Record<ItemKind, LucideIcon> = {
   resource: Link,
   view: PanelsTopLeft,
   doc: FileText,
+  timeEntry: Timer,
 };
 
 /** Everything that was deleted. It stays here until I empty it. */

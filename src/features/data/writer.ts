@@ -113,7 +113,7 @@ function show(client: QueryClient, delta: Delta) {
     void client.invalidateQueries({ queryKey: ["versions", id] });
   }
   // A link can be in any text, and its line shows the names of others.
-  for (const queryKey of [["backlinks"], ["links"]]) void client.invalidateQueries({ queryKey });
+  for (const queryKey of [["backlinks"], ["links"], ["time"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });
   void client.invalidateQueries({ queryKey: ["changes"] });
 }
@@ -146,9 +146,12 @@ export const kindNames: Record<ItemKind, [one: string, many: string]> = {
   resource: ["link", "links"],
   view: ["view", "views"],
   doc: ["doc", "docs"],
+  timeEntry: ["tracked time", "tracked times"],
 };
 
 /** Undid changing “Write the spec”, or Undid deleting 12 tasks. */
 export function describe(word: "Undid" | "Redid", { action, kind, name, count }: Omit<Reverted, "delta">): string {
+  // The name is the title of its task, and that is still there.
+  if (kind === "timeEntry" && count === 1) return `${word} ${action === "create" ? "tracking" : verbs[action]} time on “${name}”.`;
   return `${word} ${verbs[action]} ${count > 1 ? `${count} ${kindNames[kind][1]}` : `“${name}”`}.`;
 }

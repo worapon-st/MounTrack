@@ -23,6 +23,7 @@ import { useFavourites, useTabs } from "@/features/tabs/use-tabs";
 import { TagPage } from "@/features/tag/tag-page";
 import { TaskPage } from "@/features/task/task-page";
 import { TodayPage } from "@/features/today/today-page";
+import { TimePage } from "@/features/time/time-page";
 import { TrashPage } from "@/features/trash/trash-page";
 import { Overlays } from "./overlays";
 import { PlannedPage } from "./planned-page";
@@ -170,6 +171,8 @@ function View({ target }: { target: TabTarget }) {
       return <GraphPage />;
     case "tag":
       return <TagPage key={target.id} id={target.id} />;
+    case "time":
+      return <TimePage />;
     case "trash":
       return <TrashPage />;
     case "settings":

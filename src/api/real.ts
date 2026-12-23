@@ -15,6 +15,7 @@ export const realApi: Api = {
     versions: (id) => invoke("load_doc_versions", { id }),
     backlinks: (item) => invoke("load_backlinks", { item }),
     links: () => invoke("load_links"),
+    time: (from, to) => invoke("load_time", { from, to }),
   },
   search: (text) => invoke("search", { text }),
   files: {

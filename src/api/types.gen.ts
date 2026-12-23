@@ -18,7 +18,7 @@ problem: string | null,
  */
 backups: Array<Backup>, };
 
-export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc";
+export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc" | "timeEntry";
 
 export type ItemRef = { kind: ItemKind, id: string, };
 
@@ -104,7 +104,11 @@ text: string, };
 
 export type Exported = { folder: string, docs: number, tasks: number, };
 
-export type Structure = { spaces: Array<Space>, folders: Array<Folder>, lists: Array<List>, statuses: Array<Status>, tags: Array<Tag>, fields: Array<Field>, resources: Array<Resource>, views: Array<SavedView>, docs: Array<Doc>, };
+export type Structure = { spaces: Array<Space>, folders: Array<Folder>, lists: Array<List>, statuses: Array<Status>, tags: Array<Tag>, fields: Array<Field>, resources: Array<Resource>, views: Array<SavedView>, docs: Array<Doc>, 
+/**
+ * The timer that runs, if any.
+ */
+timer: TimeEntry | null, };
 
 export type RepeatRule = { "every": "day", interval: number, } | { "every": "week", interval: number, days: Array<number>, } | { "every": "month", interval: number, day: number, } | { "every": "year", interval: number, month: number, day: number, };
 
@@ -115,6 +119,12 @@ export type Repeat = { rule: RepeatRule,
  */
 date: string, };
 
+export type TimeEntry = { id: string, taskId: string, startedAt: string, 
+/**
+ * None while the timer runs.
+ */
+endedAt: string | null, };
+
 export type Task = { id: string, listId: string, parentId: string | null, title: string, statusId: string, priority: Priority, 
 /**
  * `YYYY-MM-DD`, never converted between time zones.
@@ -123,7 +133,11 @@ startDate: string | null, dueDate: string | null,
 /**
  * `HH:MM` on my own clock.
  */
-dueTime: string | null, estimateMinutes: number | null, repeat: Repeat | null, sortKey: string, createdAt: string, updatedAt: string, 
+dueTime: string | null, estimateMinutes: number | null, 
+/**
+ * Without the timer that runs.
+ */
+trackedSeconds: number, repeat: Repeat | null, sortKey: string, createdAt: string, updatedAt: string, 
 /**
  * Tag ids.
  */
@@ -135,7 +149,11 @@ fields: { [key in string]: FieldValue }, checklistDone: number, checklistTotal: 
 
 export type ChecklistItem = { id: string, text: string, done: boolean, sortKey: string, };
 
-export type TaskDetail = { description: string, checklist: Array<ChecklistItem>, };
+export type TaskDetail = { description: string, checklist: Array<ChecklistItem>, 
+/**
+ * The newest first, with the timer that runs.
+ */
+time: Array<TimeEntry>, };
 
 export type TrashItem = { item: ItemRef, name: string, 
 /**
@@ -147,7 +165,7 @@ export type TaskEdit = { "set": "title", "to": string } | { "set": "description"
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 
-export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
+export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "startTimer", taskId: string, } | { "kind": "stopTimer" } | { "kind": "addTime", taskId: string, startedAt: string, endedAt: string, } | { "kind": "editTime", id: string, startedAt: string, endedAt: string | null, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
 
 export type Delta = { 
 /**
@@ -195,7 +213,7 @@ id: string, at: string, byAi: boolean, taskId: string, title: string, action: Lo
  */
 status: NewStatus | null, };
 
-export type TabTarget = { "kind": "today" } | { "kind": "projects" } | { "kind": "docs" } | { "kind": "graph" } | { "kind": "chat" } | { "kind": "trash" } | { "kind": "settings" } | { "kind": "components" } | { "kind": "space", id: string, } | { "kind": "folder", id: string, } | { "kind": "list", id: string, } | { "kind": "task", id: string, } | { "kind": "doc", id: string, } | { "kind": "tag", id: string, };
+export type TabTarget = { "kind": "today" } | { "kind": "projects" } | { "kind": "docs" } | { "kind": "graph" } | { "kind": "chat" } | { "kind": "time" } | { "kind": "trash" } | { "kind": "settings" } | { "kind": "components" } | { "kind": "space", id: string, } | { "kind": "folder", id: string, } | { "kind": "list", id: string, } | { "kind": "task", id: string, } | { "kind": "doc", id: string, } | { "kind": "tag", id: string, };
 
 export type OpenTabs = { tabs: Array<TabTarget>, active: number, };
 

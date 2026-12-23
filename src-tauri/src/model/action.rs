@@ -66,6 +66,23 @@ pub enum Action {
         text: String,
         done: bool,
     },
+    /// Stops the timer that runs, because there is only one.
+    StartTimer {
+        task_id: String,
+    },
+    StopTimer,
+    /// Time that was not tracked with the timer. The moments are in UTC.
+    AddTime {
+        task_id: String,
+        started_at: String,
+        ended_at: String,
+    },
+    /// The timer that runs has no end.
+    EditTime {
+        id: String,
+        started_at: String,
+        ended_at: Option<String>,
+    },
     /// `owner` is a space, or a list with its own statuses.
     CreateStatus {
         owner: ItemRef,

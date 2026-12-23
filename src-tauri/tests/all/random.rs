@@ -113,6 +113,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             4 => item(ItemKind::Tag, &dice.pick(&structure.tags)?.id),
             5 => item(ItemKind::Field, &dice.pick(&structure.fields)?.id),
             6 => item(ItemKind::FieldOption, &dice.pick(&dice_options(&structure))?.clone()),
+            12 => item(ItemKind::TimeEntry, &dice.pick(&entries(app))?.clone()),
             7 => item(ItemKind::Resource, &dice.pick(&structure.resources)?.id),
             8 => item(ItemKind::Status, &dice.pick(&structure.statuses)?.id),
             9 => item(ItemKind::ChecklistItem, &dice.pick(&steps(app))?.clone()),
@@ -120,7 +121,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             _ => item(ItemKind::Task, &dice.pick(&tasks)?.id),
         })
     };
-    Some(match dice.roll(46) {
+    Some(match dice.roll(54) {
         0 => Action::CreateSpace { name: format!("Space {n}") },
         1 => Action::CreateFolder {
             space_id: dice.pick(&structure.spaces)?.id.clone(),
@@ -216,6 +217,19 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             };
             Action::EditDoc { id: dice.pick(&docs)?.clone(), edits: vec![edit] }
         }
+        46..=49 => Action::StartTimer { task_id: dice.pick(&tasks)?.id.clone() },
+        50 => Action::StopTimer,
+        51 | 52 => Action::AddTime {
+            task_id: dice.pick(&tasks)?.id.clone(),
+            started_at: format!("2026-01-{:02}T08:00:00Z", 1 + n % 28),
+            ended_at: format!("2026-01-{:02}T09:{:02}:00Z", 1 + n % 28, n % 60),
+        },
+        53 => {
+            let id = dice.pick(&entries(app))?.clone();
+            let runs = structure.timer.as_ref().is_some_and(|timer| timer.id == id);
+            let ended_at = (!runs).then(|| format!("2026-01-29T09:{:02}:00Z", n % 60));
+            Action::EditTime { id, started_at: "2026-01-29T08:00:00Z".into(), ended_at }
+        }
         25..=29 => {
             let parent = dice.pick(&tasks).filter(|_| n.is_multiple_of(4));
             let edits = (0..dice.roll(4)).filter_map(|_| task_edit(dice, &tasks, &structure)).collect();
@@ -239,8 +253,16 @@ fn dice_options(structure: &Structure) -> Vec<String> {
 }
 
 fn steps(app: &App) -> Vec<String> {
+    ids(app, "checklist_item")
+}
+
+fn entries(app: &App) -> Vec<String> {
+    ids(app, "time_entry")
+}
+
+fn ids(app: &App, table: &str) -> Vec<String> {
     let mut query =
-        app.conn.prepare("SELECT id FROM checklist_item WHERE deleted_at IS NULL ORDER BY id").unwrap();
+        app.conn.prepare(&format!("SELECT id FROM {table} WHERE deleted_at IS NULL ORDER BY id")).unwrap();
     query.query_map([], |row| row.get(0)).unwrap().map(Result::unwrap).collect()
 }
 
@@ -254,6 +276,7 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("status", "id"),
         ("task", "id"),
         ("checklist_item", "id"),
+        ("time_entry", "id"),
         ("tag", "id"),
         ("custom_field", "id"),
         ("field_option", "id"),

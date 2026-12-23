@@ -13,7 +13,7 @@ use crate::error::Result;
 use crate::export;
 use crate::model::{
     Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, OpenTabs, Reverted,
-    SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TrashItem,
+    SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TimeEntry, TrashItem,
 };
 use crate::service::{self, Actor, workspace};
 
@@ -147,6 +147,11 @@ pub fn load_backlinks(db: State<Db>, item: ItemRef) -> Result<Vec<Backlink>> {
 #[tauri::command(async)]
 pub fn load_links(db: State<Db>) -> Result<Vec<Link>> {
     db.with(|conn| service::links(conn))
+}
+
+#[tauri::command(async)]
+pub fn load_time(db: State<Db>, from: String, to: String) -> Result<Vec<TimeEntry>> {
+    db.with(|conn| service::time_between(conn, &from, &to))
 }
 
 #[tauri::command(async)]

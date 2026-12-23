@@ -14,6 +14,7 @@ const editable: Record<string, Property> = {
   start: "start",
   due: "due",
   estimate: "estimate",
+  left: "estimate",
   tags: "tags",
   list: "list",
 };

@@ -1,7 +1,8 @@
-import { AppWindow, CalendarDays, CircleDot, FolderInput, Hash, PanelRight, Pencil, Repeat, SignalHigh, Trash2 } from "lucide-react";
+import { AppWindow, CalendarDays, CircleDot, FolderInput, Hash, PanelRight, Pencil, Repeat, SignalHigh, Timer, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/menu";
 import { deleteItems } from "@/features/places/delete-items";
 import { favouriteItem } from "@/features/places/place-menu";
+import { toggleTimer } from "@/features/time/use-timer";
 import type { Property, Shell } from "@/features/shell/shell-context";
 
 type TaskMenu = {
@@ -34,6 +35,12 @@ export function taskMenu(shell: Shell, { ids, openPanel, openTab, rename }: Task
     { label: "Repeat", icon: Repeat, keys: ["R"], onSelect: pick("repeat") },
     { label: "Tags", icon: Hash, keys: ["T"], onSelect: pick("tags") },
     { label: "Move to another list", icon: FolderInput, keys: ["M"], onSelect: pick("list") },
+    one && {
+      label: shell.workspace.structure.timer?.taskId === first ? "Stop the timer" : "Start the timer",
+      icon: Timer,
+      keys: ["W"],
+      onSelect: () => toggleTimer(shell, first),
+    },
     "separator",
     {
       label: one ? "Move to Trash" : `Move ${ids.length} tasks to Trash`,

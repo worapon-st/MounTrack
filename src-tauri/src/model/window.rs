@@ -14,6 +14,7 @@ pub enum TabTarget {
     Docs,
     Graph,
     Chat,
+    Time,
     Trash,
     Settings,
     Components,

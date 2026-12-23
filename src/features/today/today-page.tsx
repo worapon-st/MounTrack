@@ -13,6 +13,7 @@ import { formatLongDay } from "@/lib/date";
 import { useToday } from "@/lib/use-today";
 import { useWidth } from "@/lib/use-width";
 import { BackedUp } from "./backed-up";
+import { TimeTracked } from "@/features/time/time-tracked";
 import { DoToday } from "./do-today";
 import { dueBy } from "./due-by";
 
@@ -39,7 +40,8 @@ export function TodayPage() {
               <BackedUp />
             </span>
           </header>
-          <div ref={content} className="max-w-240">
+          <div className="grid max-w-300 grid-cols-1 gap-x-12 gap-y-10 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
+            <div ref={content} className="min-w-0">
             {all.length === 0 ? (
               <NothingDue />
             ) : (
@@ -55,6 +57,8 @@ export function TodayPage() {
                 <DoToday tasks={tasks} view={view} width={width} today={today} more={more} />
               </section>
             )}
+            </div>
+            {workspace.tasks.length > 0 && <TimeTracked today={today} />}
           </div>
         </div>
         {view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}

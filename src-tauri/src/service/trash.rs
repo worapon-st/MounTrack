@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use super::change::{Change, Row, from_word, gone, row, table, word};
-use super::{read, search, tags};
+use super::{read, search, tags, time};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, LogAction, TrashItem};
 
@@ -23,7 +23,7 @@ pub(super) fn delete(change: &Change, items: &[ItemRef]) -> Result<()> {
     for item in items {
         change.update_even_in_trash(item.kind, &item.id, row! { "deleted_at": change.at })?;
     }
-    Ok(())
+    time::stop_if_hidden(change)
 }
 
 /// Brings an item back, with the place it was in when that is in Trash too.
@@ -44,6 +44,11 @@ fn restore_one(change: &Change, item: &ItemRef) -> Result<()> {
     }
     if row["deleted_at"].is_null() {
         return Ok(());
+    }
+    if item.kind == ItemKind::TimeEntry && row["ended_at"].is_null() {
+        // Another timer may run by now, so this one ended when it was thrown away.
+        let ended = row! { "ended_at": row["deleted_at"], "deleted_at": Value::Null };
+        return change.update_even_in_trash(item.kind, &item.id, ended);
     }
     if item.kind == ItemKind::Tag {
         tags::check_free(change, row["name"].as_str().unwrap_or_default(), &item.id)?;
@@ -68,7 +73,7 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
             vec![at(ItemKind::Space, "space_id"), at(ItemKind::List, "list_id")]
         }
         ItemKind::Task => vec![at(ItemKind::List, "list_id"), at(ItemKind::Task, "parent_id")],
-        ItemKind::ChecklistItem => vec![at(ItemKind::Task, "task_id")],
+        ItemKind::ChecklistItem | ItemKind::TimeEntry => vec![at(ItemKind::Task, "task_id")],
         ItemKind::FieldOption => vec![at(ItemKind::Field, "field_id")],
         ItemKind::Resource => vec![named("item_kind", "item_id")?],
         ItemKind::View => vec![named("scope_kind", "scope_id")?],
@@ -78,9 +83,10 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
 
 /// Removes everything in Trash for good, with its history. Undo stops here.
 pub(super) fn empty(change: &Change) -> Result<()> {
-    const KINDS: [ItemKind; 12] = [
+    const KINDS: [ItemKind; 13] = [
         ItemKind::Doc,
         ItemKind::ChecklistItem,
+        ItemKind::TimeEntry,
         ItemKind::Task,
         ItemKind::FieldOption,
         ItemKind::Field,
@@ -152,6 +158,12 @@ pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
             format!("concat_ws(' / ', {LIST}, (SELECT title FROM task WHERE id = item.parent_id))"),
         ),
         (ItemKind::ChecklistItem, "text", "(SELECT title FROM task WHERE id = item.task_id)".into()),
+        (
+            ItemKind::TimeEntry,
+            "(SELECT iif(s < 3600, '', (s / 3600) || 'h ') || (s / 60 % 60) || 'm' FROM (SELECT unixepoch(coalesce(ended_at, item.deleted_at)) - unixepoch(started_at) AS s))
+             || ' on ' || date(started_at, 'localtime')",
+            "(SELECT title FROM task WHERE id = item.task_id)".into(),
+        ),
         (ItemKind::Tag, "name", "''".into()),
         (ItemKind::Doc, "title", "(SELECT title FROM doc WHERE id = item.parent_id)".into()),
         (ItemKind::Field, "name", format!("coalesce({LIST}, {SPACE})")),
