@@ -37,7 +37,7 @@ export function SidebarRow(props: SidebarRowProps) {
       onKeyDown={onKeyDown}
       style={inTree ? { paddingLeft: `${0.75 + depth * 0.875}rem` } : undefined}
       className={cn(
-        "group/row relative flex w-full min-w-0 items-center rounded-md -outline-offset-2 transition-colors duration-150 select-none hover:text-foreground",
+        "group/row relative isolate flex w-full min-w-0 items-center rounded-md -outline-offset-2 transition-colors duration-150 select-none hover:text-foreground",
         collapsed ? "h-13 flex-col justify-center gap-1 text-meta" : "h-8.5 gap-2.75 pr-3",
         !collapsed && !inTree && "pl-3",
         active || strong ? "text-foreground" : "text-muted-foreground",

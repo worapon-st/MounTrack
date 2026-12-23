@@ -43,42 +43,47 @@ You and the agent share the workspace. It must always be clear who did what.
 
 - Everything the agent suggests is `--agent` blue with a 1.5px dashed border, shown **in the place it would go**: on the card, on the timeline, in the paragraph, in the subtask list.
 - Approving turns it into a normal item. Rejecting removes it. Both can be undone.
-- Nothing else in the app uses this blue or a dashed border. (The forecast in the progress chart is a dotted green line, not a border.) Links, focus rings and selection use the foreground colour.
+- Nothing else in the app uses this blue or a dashed border. (The forecast in the progress chart is a dotted line in the done colour, not a border.) Links, focus rings and selection use the foreground colour.
 - The primary button is foreground on background. Only Approve, Keep and Send-to-agent are blue.
 - When a view holds suggestions, one bar at the top counts them, with Approve all and Reject all.
+- This blue is a sky blue, so it cannot be taken for the indigo of done.
 - The agent's mark is a dashed ring with a dot. It turns slowly while working. No sparkles, no gradients, no glow.
 
 ## 4. Tokens
 
-shadcn/ui names, so its components work unchanged. Text colours reach at least 4.5:1 on every surface listed here.
+shadcn/ui names, so its components work unchanged. Text colours reach at least 4.5:1 on every surface listed here. The status colours are for icons and reach 3:1.
+
+The mood is that of `reference/apps/linear-project-overview.png`, chosen on 23 December 2026: neutral greys on near black, and each layer one step lighter than the one below (window, page, card). `--active` is the open tab, the open row of the sidebar and the chosen view. Started is yellow, review green, done indigo. The mockups still show the earlier colours. For colour, this section wins.
 
 ```css
 :root {
-  --background: #FFFFFF;  --card: #FFFFFF;      --popover: #FFFFFF;
-  --sidebar: #ECEDF0;     --muted: #F4F5F7;     --accent: #F4F5F7;     --secondary: #F4F5F7;
-  --border: #DFE1E6;      --input: #DFE1E6;     --ring: #17181C;
-  --foreground: #17181C;  --card-foreground: #17181C;  --popover-foreground: #17181C;
-  --accent-foreground: #17181C;  --secondary-foreground: #17181C;  --sidebar-foreground: #17181C;
-  --muted-foreground: #5A606B;
-  --primary: #17181C;     --primary-foreground: #FFFFFF;
-  --agent: #2450DB;       --agent-muted: #EBF0FF;      --agent-foreground: #FFFFFF;
-  --progress: #985200;    --review: #0B7480;    --done: #1C7747;       --destructive: #BF2E1A;
+  --background: #FFFFFF;  --card: #FFFFFF;  --popover: #FFFFFF;
+  --sidebar: #EFEFF1;  --active: #FFFFFF;  --muted: #F5F5F6;  --accent: #EDEDEF;  --secondary: #EDEDEF;
+  --border: #E1E1E4;  --input: #D6D6DA;  --ring: #17171A;
+  --foreground: #17171A;  --card-foreground: #17171A;  --popover-foreground: #17171A;
+  --accent-foreground: #17171A;  --secondary-foreground: #17171A;  --sidebar-foreground: #17171A;
+  --muted-foreground: #5E5E66;  --primary: #17171A;  --primary-foreground: #FFFFFF;
+  --agent: #0B6A91;  --agent-muted: #E4F4FA;  --agent-foreground: #FFFFFF;
+  --progress: #8F6400;  --review: #1F7A48;  --done: #4F58C4;  --destructive: #C22F45;
   --radius: 0.625rem;
 }
 .dark {
-  --background: #16181D;  --card: #16181D;      --popover: #16181D;
-  --sidebar: #0C0D10;     --muted: #20232A;     --accent: #20232A;     --secondary: #20232A;
-  --border: #30343D;      --input: #30343D;     --ring: #EDEEF2;
-  --foreground: #EDEEF2;  --card-foreground: #EDEEF2;  --popover-foreground: #EDEEF2;
-  --accent-foreground: #EDEEF2;  --secondary-foreground: #EDEEF2;  --sidebar-foreground: #EDEEF2;
-  --muted-foreground: #A3A9B5;
-  --primary: #EDEEF2;     --primary-foreground: #16181D;
-  --agent: #98ADFF;       --agent-muted: #1D2647;      --agent-foreground: #0E1533;
-  --progress: #F0AE58;    --review: #62C6D0;    --done: #66CC96;       --destructive: #FF9583;
+  --background: #0F0F11;  --card: #1C1D1F;  --popover: #1A1A1D;
+  --sidebar: #090909;  --active: #212225;  --muted: #161619;  --accent: #28292D;  --secondary: #212225;
+  --border: #26272B;  --input: #34353A;  --ring: #ECECEE;
+  --foreground: #ECECEE;  --card-foreground: #ECECEE;  --popover-foreground: #ECECEE;
+  --accent-foreground: #ECECEE;  --secondary-foreground: #ECECEE;  --sidebar-foreground: #ECECEE;
+  --muted-foreground: #97979C;  --primary: #ECECEE;  --primary-foreground: #0F0F11;
+  --agent: #5AB6DC;  --agent-muted: #10262F;  --agent-foreground: #06181D;
+  --progress: #E9C046;  --review: #67B585;  --done: #6C75D9;  --destructive: #F0616D;
 }
 ```
 
 Use tokens only. No raw colour values in components.
+
+### Logo
+
+A mountain with two peaks on a round foot, cut by two lines that repeat its ridge. One colour, always the foreground. App icons of 32px and below have one line. The drawing is `src/features/shell/brand-mark.tsx`, and the app icon is `src-tauri/icons/icon.svg`.
 
 ## 5. Type
 

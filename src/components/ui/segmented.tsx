@@ -44,7 +44,7 @@ export function Segmented<T extends string>({ label, value, onValueChange, optio
               // It moves by being drawn in another place. Without this, motion measures the page on every render.
               layoutDependency={id}
               transition={timing}
-              className="absolute inset-0 rounded-md border bg-background"
+              className="absolute inset-0 rounded-md border bg-active"
             />
           )}
           {Icon && (

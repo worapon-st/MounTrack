@@ -62,7 +62,7 @@ export function TabStrip() {
               onAuxClick={(event) => event.button === 1 && close()}
               onMouseDown={(event) => event.button === 1 && event.preventDefault()}
               className={cn(
-                "group/tab relative flex h-8.5 w-47.75 min-w-28 shrink items-center rounded-md transition-colors duration-150",
+                "group/tab relative isolate flex h-8.5 w-47.75 min-w-28 shrink items-center rounded-md transition-colors duration-150",
                 active ? "font-medium text-foreground" : "bg-foreground/2.5 text-muted-foreground hover:text-foreground",
               )}
             >

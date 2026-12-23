@@ -1,7 +1,6 @@
 import { Moon, PanelLeft, Plus, Search, Sun } from "lucide-react";
 import { motion } from "motion/react";
 import { useMemo, type KeyboardEvent } from "react";
-import { BrandMark } from "@/components/agent/brand-mark";
 import { deleteItems } from "@/features/places/delete-items";
 import { favouriteItem, placeMenu } from "@/features/places/place-menu";
 import type { Scope } from "@/features/data/workspace";
@@ -11,6 +10,7 @@ import { dueBy } from "@/features/today/due-by";
 import { cn } from "@/lib/cn";
 import { useTiming } from "@/lib/motion";
 import { useToday } from "@/lib/use-today";
+import { BrandMark } from "./brand-mark";
 import { useShell } from "./shell-context";
 import { SidebarGroup, SidebarRow, TreeRow } from "./sidebar-row";
 
