@@ -1,0 +1,113 @@
+<p align="center">
+  <img src="src-tauri/icons/icon.svg" width="96" alt="A mountain with two peaks" />
+</p>
+
+<h1 align="center">MounTrack</h1>
+
+<p align="center">
+  A project manager for one person. It works offline, answers the keyboard at once,<br />
+  and keeps everything on your own computer.
+</p>
+
+![A project as a board, with columns for To do, In progress, Review and Done](docs/screenshots/board.png)
+
+MounTrack is a desktop app for Windows. There are no accounts, no server, no sync and no telemetry. The window still shows the working name, Workbench.
+
+> **Status:** early development. Tasks and boards work. Docs, Graph and Chat are in the sidebar but not built yet, and there is no installer to download.
+
+## What it does today
+
+- **Organise:** spaces, folders, lists, tasks and subtasks, with your own statuses, tags and custom fields.
+- **Two views of the same work:** a board with drag and drop, and a grouped list you can edit in place. Each has filters, sorting, grouping and saved views.
+- **Tasks:** priority, start and due dates, estimate, description, subtasks and a checklist, beside the view or in a tab of their own.
+- **Today:** what is due or overdue, in one place.
+- **Keyboard first:** a whole project can be run without the mouse.
+- **Hard to lose work:** undo and redo for every change, a Trash, and automatic backups you can restore inside the app.
+- **Thai and English**, in dark and light.
+
+## Screenshots
+
+**A list, with a task open beside it**
+
+![Tasks in a list grouped by status, with one task open in a panel on the right](docs/screenshots/list-and-task.png)
+
+**A project's overview**
+
+![The overview of a project with its properties, links, next task and description](docs/screenshots/overview.png)
+
+**Find: every task, place and action**
+
+![The Find window with matching actions and tasks for the letters "do"](docs/screenshots/find.png)
+
+**The light theme**
+
+![The same board in the light theme](docs/screenshots/board-light.png)
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| `Ctrl` `K` | Find a task, a place or an action |
+| `C` | New task |
+| `J` / `K` or arrows | Next or previous task |
+| `Enter` | Open beside the view (`Ctrl` `Enter` for a tab) |
+| `S` `P` `D` `T` | Set status, priority, due date, tags |
+| `M` | Move to another list |
+| `X` | Select, to change several tasks at once |
+| `Ctrl` arrows | Move the task: up, down, or to the next column |
+| `1` `2` `3` | Overview, Board, List |
+| `F` | Filter |
+| `Ctrl` `Z` | Undo the last change (`Ctrl` `Shift` `Z` to redo) |
+| `?` | Show every shortcut |
+
+Keys go by their place on the keyboard, so they also work with a Thai layout.
+
+## Run it
+
+You need [Node.js](https://nodejs.org), [Rust](https://rustup.rs) and the [Tauri requirements for Windows](https://v2.tauri.app/start/prerequisites/). It is developed with Node 24 and Rust 1.99, and has only been tried on Windows 11.
+
+```sh
+git clone https://github.com/worapon-st/MounTrack.git
+cd MounTrack
+npm ci
+npm run tauri dev
+```
+
+To look at the interface alone, with made-up data in a browser, run `npm run dev:fake` and open http://localhost:1430.
+
+## Your data
+
+Everything is in one SQLite file, `workbench.db`. The built app keeps it in `%APPDATA%\app.workbench.desktop`. When you run it from the source, it is in `.dev-data/app` in the project folder.
+
+A backup is made at every start, once a day, and before the database changes shape. The last 14 are kept in a `backups` folder beside the file, or in another folder you choose in Settings.
+
+## Speed
+
+Typical times with 10,000 tasks, in a release build on a laptop with 8 processor threads and 8 GB of memory:
+
+| | Measured | Limit |
+|---|---|---|
+| Start until usable | 1.5 s | 2 s |
+| Open any view | 15 to 66 ms | 300 ms |
+| Edit, undo or drop a card | 47 to 87 ms | 100 ms |
+
+## Develop
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Types, lint, unit tests, Rust format, Clippy and Rust tests |
+| `npm run e2e` | Browser tests of the interface, with a picture of every screen (uses Microsoft Edge) |
+| `npm run e2e:app` | Builds the real app and proves that data survives a restart |
+| `npm run seed` | Makes a separate test database with 10,000 tasks |
+| `npm run measure` | Times the release build with that data |
+
+It is built with Tauri 2, Rust and SQLite, and React, TypeScript and Tailwind CSS. The interface never touches the database: every change goes through one Rust service that checks it, saves it and logs it.
+
+[SPEC.md](SPEC.md) says what the app should do, and [DESIGN.md](DESIGN.md) how it should look.
+
+## What comes next
+
+1. Docs, links between everything, and search
+2. Calendar, Gantt and time tracking
+3. Notes to self and a timeline on every task
+4. An AI assistant whose changes wait for your approval
