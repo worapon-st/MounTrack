@@ -38,8 +38,8 @@ export interface TaskView {
   goTo: (id: string) => void;
   /** Gives the focus to the current task after the next change on screen. */
   askFocus: () => void;
-  /** True once after that was asked. The task that takes the focus calls it. */
-  takeFocus: () => boolean;
+  /** True once after that was asked for this task. The task that takes the focus calls it. */
+  takeFocus: (id: string) => boolean;
 }
 
 /**
@@ -50,7 +50,9 @@ export interface TaskView {
 export function useTaskView(key: string, columns: string[][]): TaskView {
   const shell = useShell();
   const [saved, setState] = useState<State>(() => remembered.get(key) ?? nothing);
-  const wantsFocus = useRef(false);
+  // Which task is to get the focus, or true for the current one. The task that was current before
+  // can still have an effect to run, and must not take what is meant for the next one.
+  const wantsFocus = useRef<string | boolean>(false);
   const ids = columns.flat();
   const here = present(saved, ids);
   // The task beside the view can be out of its filter, but not deleted.
@@ -59,7 +61,7 @@ export function useTaskView(key: string, columns: string[][]): TaskView {
 
   const change = (patch: Partial<State>) => setState({ ...state, ...patch });
   const goTo = (id: string, extra: Partial<State> = {}) => {
-    wantsFocus.current = true;
+    wantsFocus.current = id;
     change({
       current: id,
       at: ids.indexOf(id),
@@ -142,10 +144,10 @@ export function useTaskView(key: string, columns: string[][]): TaskView {
     askFocus: () => {
       wantsFocus.current = true;
     },
-    takeFocus: () => {
-      const wanted = wantsFocus.current;
+    takeFocus: (id) => {
+      if (wantsFocus.current !== true && wantsFocus.current !== id) return false;
       wantsFocus.current = false;
-      return wanted;
+      return true;
     },
   };
 }
@@ -168,7 +170,7 @@ export function useTaskElement<T extends HTMLElement>(view: TaskView, id: string
   const ref = useRef<T>(null);
   const current = view.current === id;
   useEffect(() => {
-    if (current && view.takeFocus()) ref.current?.focus({ preventScroll: true });
+    if (current && view.takeFocus(id)) ref.current?.focus({ preventScroll: true });
   });
   return {
     ref,

@@ -17,6 +17,8 @@ const firstTest: Record<ViewProperty["kind"], FilterTest> = { choice: "is", date
 export function FilterPanel({ filters, properties, onChange }: FilterPanelProps) {
   const today = useToday();
   const [step, setStep] = useState<number | "list" | "add">(filters.length > 0 ? "list" : "add");
+  // The filter just added. It is edited at once, before it comes back in `filters`, so no letter is lost.
+  const [added, setAdded] = useState<Filter | null>(null);
   const property = (by: string) => properties.find((candidate) => candidate.by === by);
 
   if (step === "add") {
@@ -27,20 +29,23 @@ export function FilterPanel({ filters, properties, onChange }: FilterPanelProps)
         options={properties.map(({ by, name }) => ({ value: by, label: name }))}
         selected={[]}
         onSelect={(by) => {
-          onChange([...filters, { by, test: firstTest[property(by)?.kind ?? "choice"], values: [] }]);
+          const filter: Filter = { by, test: firstTest[property(by)?.kind ?? "choice"], values: [] };
+          onChange([...filters, filter]);
+          setAdded(filter);
           setStep(filters.length);
         }}
       />
     );
   }
-  const editing = typeof step === "number" ? filters[step] : undefined;
+  const at = typeof step === "number" ? step : -1;
+  const editing = at >= 0 ? (filters[at] ?? added) : null;
   const edited = editing && property(editing.by);
   if (editing && edited) {
     return (
       <FilterEditor
         filter={editing}
         property={edited}
-        onChange={(patch) => onChange(filters.map((filter) => (filter === editing ? { ...filter, ...patch } : filter)))}
+        onChange={(patch) => onChange([...filters.slice(0, at), { ...editing, ...patch }, ...filters.slice(at + 1)])}
         onDone={() => setStep("list")}
       />
     );

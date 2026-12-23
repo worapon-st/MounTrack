@@ -6,6 +6,7 @@ const titles = (page: Page) =>
 async function openList(page: Page, scenario = "demo") {
   await page.goto(`/?scenario=${scenario}`);
   await page.getByRole("button", { name: "ProjTracker", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ProjTracker", level: 1 })).toBeVisible();
   await page.keyboard.press("3");
   await expect(page.getByRole("grid", { name: "Tasks" })).toBeVisible();
 }
@@ -67,6 +68,20 @@ test("groups, sorting and fields are remembered for each layout", async ({ page 
   await page.getByRole("tab", { name: "ProjTracker" }).click();
   await expect(page.getByRole("columnheader", { name: "Title" })).toHaveAttribute("aria-sort", "ascending");
   await expect(page.getByRole("columnheader", { name: "Tags" })).toBeHidden();
+});
+
+test("what I type right after choosing a property goes to its value", async ({ page }) => {
+  await openList(page);
+  await page.keyboard.press("f");
+  await page.keyboard.type("tags");
+  await expect(page.getByRole("option")).toHaveText(["Tags"]);
+  // Asked in the same moment, as a fast typist on a slow computer would find it.
+  const next = await page.evaluate(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    return document.activeElement?.getAttribute("placeholder");
+  });
+  expect(next).toBe("Choose one or more");
 });
 
 test("a saved view comes back whole, and can be renamed and deleted", async ({ page }) => {
