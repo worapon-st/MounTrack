@@ -64,7 +64,7 @@ fn take_back(conn: &mut Connection, mode: Mode, which: &str) -> Result<Option<Re
         let column = match kind {
             ItemKind::Task | ItemKind::Doc => "title",
             ItemKind::ChecklistItem => "text",
-            ItemKind::Message => trash::FIRST_LINE,
+            ItemKind::Message | ItemKind::Comment => trash::FIRST_LINE,
             ItemKind::TimeEntry => "(SELECT title FROM task WHERE id = task_id)",
             _ => "name",
         };

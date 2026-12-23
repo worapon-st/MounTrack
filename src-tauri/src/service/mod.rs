@@ -20,6 +20,7 @@ mod statuses;
 mod tags;
 mod tasks;
 mod time;
+mod timeline;
 mod trash;
 mod undo;
 mod views;
@@ -36,6 +37,7 @@ pub use progress::progress;
 pub use read::{changes, structure, task_detail, tasks};
 pub use search::search;
 pub use time::between as time_between;
+pub use timeline::{comments, timeline};
 pub use trash::list as trash;
 pub use undo::{redo, undo};
 
@@ -85,11 +87,15 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
             return docs::create(change, parent_id.as_deref(), title, body).map(Some);
         }
         Action::CreateMessage { body } => return messages::create(change, body).map(Some),
+        Action::AddComment { task_id, body } => {
+            return timeline::add_comment(change, task_id, body).map(Some);
+        }
         Action::MessageToTask { id, list_id, title, edits } => {
             return messages::to_task(change, id, list_id, title, edits).map(Some);
         }
 
         Action::EditMessage { id, body } => messages::edit(change, id, body)?,
+        Action::EditComment { id, body } => timeline::edit_comment(change, id, body)?,
         Action::MessageToDoc { id, doc_id } => messages::to_doc(change, id, doc_id)?,
         Action::EditDoc { id, edits } => docs::edit(change, id, edits)?,
         Action::AppendToDoc { id, text } => docs::append(change, id, text)?,
@@ -133,7 +139,8 @@ fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
         | ItemKind::ChecklistItem
         | ItemKind::Doc
         | ItemKind::TimeEntry
-        | ItemKind::Message => return Err(AppError::invalid("That has a title, not a name.")),
+        | ItemKind::Message
+        | ItemKind::Comment => return Err(AppError::invalid("That has a title, not a name.")),
     };
     change.update(item.kind, &item.id, row! { "name": check::name(name, what)? })
 }

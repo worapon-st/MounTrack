@@ -121,6 +121,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             6 => item(ItemKind::FieldOption, &dice.pick(&dice_options(&structure))?.clone()),
             12 => item(ItemKind::TimeEntry, &dice.pick(&entries(app))?.clone()),
             13 | 14 => item(ItemKind::Message, &dice.pick(&ids(app, "message"))?.clone()),
+            15 => item(ItemKind::Comment, &dice.pick(&ids(app, "comment"))?.clone()),
             7 => item(ItemKind::Resource, &dice.pick(&structure.resources)?.id),
             8 => item(ItemKind::Status, &dice.pick(&structure.statuses)?.id),
             9 => item(ItemKind::ChecklistItem, &dice.pick(&steps(app))?.clone()),
@@ -128,7 +129,14 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             _ => item(ItemKind::Task, &dice.pick(&tasks)?.id),
         })
     };
-    Some(match dice.roll(60) {
+    Some(match dice.roll(63) {
+        60 | 61 => {
+            Action::AddComment { task_id: dice.pick(&tasks)?.id.clone(), body: format!("Comment {n}") }
+        }
+        62 => Action::EditComment {
+            id: dice.pick(&ids(app, "comment"))?.clone(),
+            body: format!("Another comment {n}"),
+        },
         0 => Action::CreateSpace { name: format!("Space {n}") },
         1 => Action::CreateFolder {
             space_id: dice.pick(&structure.spaces)?.id.clone(),
@@ -305,6 +313,7 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("resource", "id"),
         ("doc", "id"),
         ("message", "id"),
+        ("comment", "id"),
         ("link", "source_id || target_id"),
         ("search", "(SELECT kind || id FROM search_item WHERE number = search.rowid)"),
         ("item_tag", "item_id || tag_id"),
@@ -333,6 +342,14 @@ fn dump(app: &App) -> BTreeMap<String, String> {
                 .collect();
             rows.insert(format!("{table} {}", row.get::<_, String>(0).unwrap()), cells.join(", "));
         }
+    }
+    for task in app.tasks() {
+        let told: Vec<Happened> = workbench_lib::service::timeline(&app.conn, &task.id)
+            .unwrap()
+            .into_iter()
+            .map(|line| line.what)
+            .collect();
+        rows.insert(format!("timeline {}", task.id), format!("{told:?}"));
     }
     rows
 }

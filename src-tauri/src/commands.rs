@@ -15,7 +15,7 @@ use crate::export;
 use crate::model::{
     Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, MessageQuery,
     Messages, OpenTabs, ProgressDay, Reverted, SearchHit, Settings, Structure, TabTarget, Task, TaskDetail,
-    TimeEntry, TrashItem,
+    TimeEntry, TimelineEntry, TrashItem,
 };
 use crate::service::{self, Actor, workspace};
 
@@ -124,6 +124,11 @@ pub fn load_task_detail(db: State<Db>, id: String) -> Result<TaskDetail> {
 #[tauri::command(async)]
 pub fn load_changes(db: State<Db>, item: ItemRef) -> Result<Vec<ChangeLine>> {
     db.with(|conn| service::changes(conn, &item))
+}
+
+#[tauri::command(async)]
+pub fn load_timeline(db: State<Db>, task: String) -> Result<Vec<TimelineEntry>> {
+    db.with(|conn| service::timeline(conn, &task))
 }
 
 #[tauri::command(async)]

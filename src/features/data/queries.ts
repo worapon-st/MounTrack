@@ -30,6 +30,8 @@ export const timeQuery = (from: string, to: string) =>
 /** Why the global key does not work, or null. Asking turns it on. */
 export const captureKeyQuery = queryOptions({ queryKey: ["captureKey"], queryFn: api.capture.problem });
 
+export const timelineQuery = (task: string) => queryOptions({ queryKey: ["timeline", task], queryFn: () => api.load.timeline(task) });
+
 export const messagesQuery = (wanted: MessageQuery) =>
   queryOptions({ queryKey: ["messages", wanted.tag, wanted.including, wanted.limit], queryFn: () => api.load.messages(wanted) });
 

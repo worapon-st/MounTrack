@@ -3,6 +3,7 @@ import { predict } from "../predict";
 import type { Action, Backlink, DocVersion, ItemRef, Link, SearchHit } from "../types.gen";
 import { nextId, nextKey, type World } from "./build";
 import { notesOf } from "./messages";
+import { withComments } from "./timeline";
 
 type DocAction = Extract<Action, { kind: "createDoc" | "editDoc" | "appendToDoc" }>;
 
@@ -95,13 +96,17 @@ export function searchIn(world: World, query: string): SearchHit[] {
   if (words.length === 0) return [];
   const names = namesIn(world);
   const notes = world.messages.toReversed().map(({ id, body }): Source => ({ item: { kind: "message", id }, title: "", text: body }));
-  return [...sources(world), ...notes]
+  const inComment = (body: string) => {
+    const at = body.toLowerCase().indexOf(words[0] ?? "");
+    return words.every((word) => body.toLowerCase().includes(word)) ? around(body, at) : null;
+  };
+  const found = [...sources(world), ...notes]
     .flatMap(({ item, title, text }) => {
       const body = readable(text, names);
       const [name, lower] = [title.toLowerCase(), body.toLowerCase()];
       if (!words.every((word) => name.includes(word) || lower.includes(word))) return [];
       const at = words.map((word) => lower.indexOf(word)).find((place) => place >= 0);
       return [{ item, title, text: at === undefined ? "" : around(body, at) }];
-    })
-    .slice(0, 20);
+    });
+  return withComments(world, found, inComment).slice(0, 20);
 }

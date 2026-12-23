@@ -78,6 +78,12 @@ export function ChatPage() {
         <div className="mx-auto max-w-200">
           <Composer
             ref={composer}
+            autoFocus
+            draft="note"
+            label="Write a note to yourself"
+            send="Keep this note"
+            kept="Your note is still here."
+            className="shadow-float"
             onSend={(body) => {
               if (wanted) forgetWanted();
               return send(body);

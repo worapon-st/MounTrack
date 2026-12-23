@@ -5,6 +5,7 @@ import { refuseCircles } from "./circles";
 import { actOnDoc } from "./docs";
 import { actOnMessage, changed, firstLine, withNewTagName } from "./messages";
 import { finishRepeats } from "./repeat";
+import { actOnComment, commentIn } from "./timeline";
 import { actOnTime, stopHidden, withTime } from "./time";
 
 /** What was deleted, with all it took along, so it can come back. */
@@ -264,6 +265,10 @@ function run(world: World, action: Action): Outcome {
         const messages = world.messages.filter(({ id }) => !action.items.some((item) => item.id === id));
         return { id: null, label: label("message", nameOf(world, first), "delete", action.items.length), world: { ...world, messages } };
       }
+      if (first?.kind === "comment") {
+        const timeline = world.timeline.filter(({ id }) => !action.items.some((item) => item.id === id));
+        return { id: null, label: label("comment", nameOf(world, first), "delete", action.items.length), world: { ...world, timeline } };
+      }
       return {
         id: null,
         label: label(first?.kind ?? "task", first ? nameOf(world, first) : "", "delete", action.items.length),
@@ -299,6 +304,11 @@ function run(world: World, action: Action): Outcome {
     case "editMessage": {
       const done = actOnMessage(world, action, refuse);
       return { id: done.id, label: label("message", firstLine(done.body), action.kind === "createMessage" ? "create" : "update"), world: done.world };
+    }
+    case "addComment":
+    case "editComment": {
+      const done = actOnComment(world, action, refuse);
+      return { id: done.id, label: label("comment", firstLine(done.body), action.kind === "addComment" ? "create" : "update"), world: done.world };
     }
     case "messageToTask": {
       const known = world.messages.find((message) => message.id === action.id)?.taskId;
@@ -368,8 +378,10 @@ function withSteps(world: World, taskId: string, update: (steps: Steps) => Steps
   };
 }
 
-export function nameOf({ structure, tasks, details, time, messages }: World, { kind, id }: ItemRef): string {
+export function nameOf(world: World, { kind, id }: ItemRef): string {
+  const { structure, tasks, details, time, messages } = world;
   if (kind === "message") return firstLine(messages.find((message) => message.id === id)?.body ?? "");
+  if (kind === "comment") return firstLine(commentIn(world, id)?.body ?? "");
   if (kind === "timeEntry") {
     const taskId = time.find((entry) => entry.id === id)?.taskId;
     return tasks.find((task) => task.id === taskId)?.title ?? "";
@@ -384,7 +396,9 @@ export function nameOf({ structure, tasks, details, time, messages }: World, { k
   return ("title" in found ? found.title : found.name) ?? "";
 }
 
-export function placeOf({ structure, tasks }: World, { kind, id }: ItemRef): string {
+export function placeOf(world: World, { kind, id }: ItemRef): string {
+  const { structure, tasks } = world;
+  if (kind === "comment") return tasks.find((task) => task.id === commentIn(world, id)?.taskId)?.title ?? "";
   const task = kind === "task" ? tasks.find((candidate) => candidate.id === id) : undefined;
   const list = structure.lists.find((candidate) => candidate.id === (task?.listId ?? id));
   const space = structure.spaces.find(
@@ -404,6 +418,9 @@ export function bringBack(world: World, from: World): World {
   const all = { ...world, structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
   const messages = merge(world.messages, from.messages);
   if (messages.length > world.messages.length) all.messages = messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const comments = from.timeline.filter(({ what }) => what.kind === "comment");
+  const timeline = merge(world.timeline, comments);
+  if (timeline.length > world.timeline.length) all.timeline = timeline.sort((a, b) => a.at.localeCompare(b.at));
   // A timer that was deleted comes back stopped.
   const ended = from.time.map((entry) => ({ ...entry, endedAt: entry.endedAt ?? new Date().toISOString() }));
   return withTime(all, merge(world.time, ended).sort((a, b) => b.startedAt.localeCompare(a.startedAt)));

@@ -9,10 +9,11 @@ use crate::error::Result;
 use crate::model::{ItemKind, ItemRef, SearchHit};
 
 /// Kinds with text of their own to find, where it is, and what still shows.
-const SOURCES: [(ItemKind, &str, &str); 3] = [
+const SOURCES: [(ItemKind, &str, &str); 4] = [
     (ItemKind::Task, "SELECT title, description FROM task WHERE id = ?", "live_task"),
     (ItemKind::Doc, "SELECT title, body FROM doc WHERE id = ?", "live_doc"),
     (ItemKind::Message, "SELECT '', body FROM message WHERE id = ?", "live_message"),
+    (ItemKind::Comment, "SELECT '', body FROM comment WHERE id = ?", "live_comment"),
 ];
 
 pub(super) fn has_text(kind: ItemKind) -> bool {
@@ -40,8 +41,8 @@ fn index(conn: &Connection, item: &ItemRef) -> Result<()> {
     let found =
         conn.prepare_cached(text)?.query_row([&item.id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     let Some((title, body)): Option<(String, String)> = found else { return Ok(()) };
-    // A message has no links in its text, only to what it became.
-    let body = if item.kind == ItemKind::Message {
+    // Links between items are for tasks and docs. A message only links to what it became.
+    let body = if matches!(item.kind, ItemKind::Message | ItemKind::Comment) {
         body
     } else {
         links::save(conn, item, &body)?;
@@ -79,6 +80,7 @@ pub(super) fn forget_removed(conn: &Connection) -> Result<()> {
 }
 
 /// Items that have every word that was typed, somewhere. A title counts for more.
+/// A comment is found as its task, and every item once.
 pub fn search(conn: &Connection, typed: &str, limit: usize) -> Result<Vec<SearchHit>> {
     let words: Vec<&str> = typed.split_whitespace().collect();
     if words.is_empty() {
@@ -117,7 +119,22 @@ pub fn search(conn: &Connection, typed: &str, limit: usize) -> Result<Vec<Search
             words.iter().find_map(|word| position(&body, word)).map(|(at, size)| around(&body, at, size));
         Ok(SearchHit { item, title: row.get(2)?, text: text.unwrap_or_default() })
     })?;
-    Ok(hits.collect::<rusqlite::Result<_>>()?)
+    let mut found: Vec<SearchHit> = Vec::new();
+    for hit in hits {
+        let mut hit = hit?;
+        if hit.item.kind == ItemKind::Comment {
+            (hit.item.id, hit.title) = conn
+                .prepare_cached(
+                    "SELECT task.id, title FROM comment JOIN task ON task.id = task_id WHERE comment.id = ?",
+                )?
+                .query_row([&hit.item.id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            hit.item.kind = ItemKind::Task;
+        }
+        if found.iter().all(|known| known.item != hit.item) {
+            found.push(hit);
+        }
+    }
+    Ok(found)
 }
 
 /// Where a word starts and how long it is there, whatever its capitals.

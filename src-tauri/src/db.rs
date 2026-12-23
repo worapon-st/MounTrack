@@ -23,6 +23,7 @@ fn steps() -> Vec<M<'static>> {
         M::up(include_str!("../migrations/006_more_layouts.sql")),
         M::up(include_str!("../migrations/007_dependency.sql")),
         M::up(include_str!("../migrations/008_message.sql")),
+        M::up(include_str!("../migrations/009_comment.sql")),
     ]
 }
 

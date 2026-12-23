@@ -250,6 +250,10 @@ impl Book<'_> {
                 let _ = write!(out, "\n\n## {name}\n\n{lines}");
             }
         }
+        for (n, comment) in service::comments(self.conn, &task.id)?.iter().enumerate() {
+            let title = if n == 0 { "\n\n## Comments" } else { "" };
+            let _ = write!(out, "{title}\n\n**{}**\n\n{}\n", comment.0, comment.1);
+        }
         Ok(out)
     }
 

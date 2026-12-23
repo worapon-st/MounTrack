@@ -15,6 +15,7 @@ mod recurrence;
 mod statuses;
 mod tasks;
 mod time;
+mod timeline;
 mod trash;
 mod undo;
 mod update;

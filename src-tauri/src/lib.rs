@@ -52,6 +52,7 @@ pub fn run() {
             commands::load_tasks,
             commands::load_task_detail,
             commands::load_changes,
+            commands::load_timeline,
             commands::load_progress,
             commands::load_trash,
             commands::load_doc,

@@ -5,6 +5,7 @@ import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./a
 import type { World } from "./build";
 import { backlinksTo, linksIn, searchIn } from "./docs";
 import { newest } from "./messages";
+import { tell } from "./timeline";
 import { scenarioNamed } from "./scenarios";
 
 interface Moment {
@@ -100,6 +101,7 @@ export function createFakeApi(name = "empty"): Api {
           const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
           return history.filter((line) => lists.has(line.listId)).slice(0, 10);
         }),
+      timeline: (task) => answer(() => world.timeline.filter(({ taskId }) => taskId === task).map(({ id, at, byAi, what }) => ({ id, at, byAi, what })), failLoad),
       progress: ({ id }) =>
         answer(() => {
           const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
@@ -140,7 +142,8 @@ export function createFakeApi(name = "empty"): Api {
           return become(world);
         }
         const before = { world, trash };
-        const outcome = action.kind === "restore" ? restored(action.items) : act(world, action);
+        const did = action.kind === "restore" ? restored(action.items) : act(world, action);
+        const outcome = { ...did, world: tell(world, did.world) };
         if (failWrite) refuse();
         if (action.kind === "restore") trash = trash.filter(({ item }) => !action.items.some(({ id }) => id === item.id));
         if (action.kind === "delete") {

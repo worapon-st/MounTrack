@@ -125,12 +125,15 @@ function formatNear(key: string, today: string): string {
   return near ? shortDay(key) : `${shortDay(key)} ${split(key).year}`;
 }
 
+/** Fri 25 Dec, for a day in a history, where it is about then and not about now. */
+export const formatPlainDay = (key: string, today: string) => `${shortWeekday(key)} ${formatNear(key, today)}`;
+
 /** Today, Tomorrow or Yesterday, then Fri 25 Dec. */
 export function formatDue(key: string, today: string): string {
   if (key === today) return "Today";
   if (key === addDays(today, 1)) return "Tomorrow";
   if (key === addDays(today, -1)) return "Yesterday";
-  return `${shortWeekday(key)} ${formatNear(key, today)}`;
+  return formatPlainDay(key, today);
 }
 
 /** 14 Dec to 3 Jan */

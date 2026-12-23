@@ -42,6 +42,8 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "task-blocked", scenario: "demo", open: (page) => choose(page, "Design the command palette") },
   { name: "list-empty", scenario: "space", open: makeList },
   { name: "task", scenario: "demo", open: (page) => choose(page, "Write SQLite") },
+  { name: "task-activity", scenario: "demo", height: 1700, open: (page) => choose(page, "Write SQLite") },
+  { name: "task-activity-stress", scenario: "stress", width: 1024, height: 1700, open: async (page) => (await choose(page, "Task 3"), await page.getByRole("textbox", { name: "Write a comment" }).scrollIntoViewIfNeeded()) },
   { name: "task-stress", scenario: "stress", width: 1024, open: async (page) => (await openLongList(page), await press(page, "3", "j", "Control+Enter")) },
   { name: "doc", scenario: "demo", open: (page) => choose(page, "Data model") },
   { name: "doc-1024", scenario: "demo", width: 1024, open: (page) => choose(page, "Design notes") },

@@ -110,6 +110,7 @@ pub(super) fn table(kind: ItemKind) -> &'static str {
         ItemKind::Doc => "doc",
         ItemKind::TimeEntry => "time_entry",
         ItemKind::Message => "message",
+        ItemKind::Comment => "comment",
     }
 }
 
@@ -262,6 +263,7 @@ impl Change<'_> {
             ItemKind::List => "live_list",
             ItemKind::Task => "live_task",
             ItemKind::Doc => "live_doc",
+            ItemKind::Comment => "live_comment",
             _ => table(kind),
         };
         self.tx
@@ -293,10 +295,9 @@ impl Change<'_> {
                     }
                 }
             }
-            ItemKind::ChecklistItem => {
-                let task =
-                    self.tx
-                        .query_row("SELECT task_id FROM checklist_item WHERE id = ?", [id], |r| r.get(0))?;
+            ItemKind::ChecklistItem | ItemKind::Comment => {
+                let sql = format!("SELECT task_id FROM {} WHERE id = ?", table(kind));
+                let task = self.tx.prepare_cached(&sql)?.query_row([id], |row| row.get(0))?;
                 self.tasks.borrow_mut().insert(task);
             }
             // Its task shows the total, and the timer is part of the structure.

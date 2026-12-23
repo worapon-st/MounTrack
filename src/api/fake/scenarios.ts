@@ -1,6 +1,6 @@
 import { addDays, todayKey } from "@/lib/calendar";
-import type { Priority, ViewConfig } from "../types.gen";
-import { builder, emptyWorld, nextId, nextKey, type World } from "./build";
+import type { Happened, Priority, ViewConfig } from "../types.gen";
+import { builder, emptyWorld, moment, nextId, nextKey, type World } from "./build";
 
 export interface Scenario {
   world?: (world: World) => void;
@@ -47,6 +47,7 @@ function demo(world: World) {
   const guide = make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", startDate: day(4), dueDate: day(6), estimateMinutes: 60, tags: [docs] });
   const exporting = make.task(list, "Export docs to Markdown", 0, { priority: "low", startDate: day(7), dueDate: day(9), estimateMinutes: 180 });
   const migrations = make.task(list, "Write SQLite migrations", 1, {
+    createdAt: moment(3, "09:12"),
     priority: "urgent",
     startDate: day(-2),
     dueDate: day(0),
@@ -58,6 +59,15 @@ function demo(world: World) {
   for (const [title, status] of [["Spaces, folders and lists", 3], ["Tasks and statuses", 3], ["Custom field values", 0], ["Activity log", 0]] as const) {
     make.task(list, title, status, { parentId: migrations.id });
   }
+  const say = (body: string) => ({ kind: "comment", body, edited: false }) as const;
+  make.told(migrations, { kind: "subtask", title: "Spaces, folders and lists", action: "create", done: false }, 3, "09:15");
+  make.told(migrations, { kind: "status", from: "To do", to: "In progress", category: "active" }, 2, "10:02");
+  make.told(migrations, { kind: "due", from: day(1), to: day(0) }, 2, "10:04");
+  make.told(migrations, say("Use typed columns for field values so filters stay fast."), 1, "20:31");
+  make.told(migrations, { kind: "subtask", title: "Activity log", action: "create", done: false }, 1, "21:02", true);
+  make.told(migrations, { kind: "subtask", title: "Tasks and statuses", action: "update", done: true }, 1, "22:20");
+  make.told(migrations, { ...say("The copy of the database is ready:\n- [x] 10,000 tasks\n- [ ] an old version, see [the guide](https://www.sqlite.org/lang_altertable.html)"), edited: true }, 0, "00:01");
+  make.told(migrations, { kind: "timerStarted" }, 0, "00:02");
   const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", startDate: day(-2), dueDate: day(-1), estimateMinutes: 480, tags: [ux] });
   const editor = make.task(list, "Choose the doc editor", 2, { priority: "normal", startDate: day(-5), dueDate: day(-4), estimateMinutes: 120 });
   const setup = make.task(list, "Set up the Tauri project", 3, { priority: "high", startDate: day(-6), dueDate: day(-5) });
@@ -180,6 +190,7 @@ function stress(world: World) {
     let previous = "";
     for (let i = 0; i < count; i++) {
       const task = make.task(target, i % 7 === 0 ? LONG : i % 5 === 0 ? THAI : `Task ${i + 1}`, i % 4, {
+        createdAt: moment(10, "08:00"),
         priority: priorities[i % 5] ?? "none",
         startDate: i % 3 === 0 ? day((i % 30) - 9) : null,
         dueDate: i % 4 === 3 ? null : day((i % 30) - 6),
@@ -195,6 +206,13 @@ function stress(world: World) {
         },
         description: `${LONG}\n\n${THAI}`,
       });
+      if (target === list && i % 4 === 2) {
+        for (let n = 0; n < 200; n++) {
+          const what: Happened =
+            n % 5 === 0 ? { kind: "comment", body: n % 3 ? `Comment ${n}` : `${LONG}\n\n${THAI}`, edited: n % 2 === 0 } : { kind: "title", from: LONG, to: n % 2 ? THAI : `${LONG} ${n}` };
+          make.told(task, what, 9 - Math.floor(n / 25), `${String(8 + Math.floor((n % 25) / 5)).padStart(2, "0")}:${10 + (n % 25)}`, n % 7 === 0);
+        }
+      }
       if (i % 5 === 1) task.blockedBy = [previous];
       previous = task.id;
       if (target === list) make.note(i % 7 === 0 ? `${LONG} #a-very-long-tag-name-that-does-not-want-to-end` : i % 5 === 0 ? `${THAI} #สวนหลังบ้าน` : `Note ${i + 1}`, 40 - i, "09:14", i % 4 === 0 ? { taskId: task.id } : {});

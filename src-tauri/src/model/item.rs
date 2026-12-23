@@ -20,6 +20,7 @@ pub enum ItemKind {
     Doc,
     TimeEntry,
     Message,
+    Comment,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

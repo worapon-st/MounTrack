@@ -119,6 +119,7 @@ function show(client: QueryClient, delta: Delta) {
   for (const queryKey of [["backlinks"], ["links"], ["time"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });
   void client.invalidateQueries({ queryKey: ["changes"] });
+  void client.invalidateQueries({ queryKey: ["timeline"] });
 }
 
 /** The next one can be far down the list, so its day is said when it is made. */
@@ -151,6 +152,7 @@ export const kindNames: Record<ItemKind, [one: string, many: string]> = {
   doc: ["doc", "docs"],
   timeEntry: ["tracked time", "tracked times"],
   message: ["note", "notes"],
+  comment: ["comment", "comments"],
 };
 
 /** Undid changing “Write the spec”, or Undid deleting 12 tasks. */

@@ -158,6 +158,14 @@ pub enum Action {
         id: String,
         doc_id: String,
     },
+    AddComment {
+        task_id: String,
+        body: String,
+    },
+    EditComment {
+        id: String,
+        body: String,
+    },
     Delete {
         items: Vec<ItemRef>,
     },

@@ -1,6 +1,7 @@
-import type { Doc, DocVersion, Field, Folder, List, Message, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, Happened, List, Message, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
 import { hashtagsIn } from "@/lib/hashtags";
 import { statusesOf } from "../predict";
+import type { Told } from "./timeline";
 
 /** Everything the fake remembers. It is never changed in place, so Undo can keep old ones. */
 export interface World {
@@ -15,6 +16,8 @@ export interface World {
   time: TimeEntry[];
   /** The oldest first. */
   messages: Message[];
+  /** Of all tasks together, the oldest first. */
+  timeline: Told[];
   /** How far a list was on days before today. */
   past: (ProgressDay & { listId: string })[];
 }
@@ -27,6 +30,7 @@ export const emptyWorld: World = {
   later: {},
   time: [],
   messages: [],
+  timeline: [],
   past: [],
 };
 
@@ -50,6 +54,14 @@ const defaults = [
   ["Review", "active"],
   ["Done", "done"],
 ] as const;
+
+export function moment(daysAgo: number, time: string): string {
+  const at = new Date();
+  const [hour = 0, minute = 0] = time.split(":").map(Number);
+  at.setDate(at.getDate() - daysAgo);
+  at.setHours(hour, minute, 0, 0);
+  return at.toISOString();
+}
 
 /** Fills a world step by step, for the scenarios. */
 export function builder(world: World) {
@@ -128,6 +140,7 @@ export function builder(world: World) {
         ...rest,
       };
       world.tasks.push(task);
+      world.timeline.push({ id: nextId("line"), taskId: task.id, at: task.createdAt, byAi: false, what: { kind: "task", action: "create" } });
       world.details[task.id] = { description, checklist: [] };
       return task;
     },
@@ -148,14 +161,15 @@ export function builder(world: World) {
     },
     /** A note from so many days ago, at a time of day. */
     note(body: string, daysAgo: number, time: string, became: { taskId?: string; docId?: string } = {}): Message {
-      const at = new Date();
-      const [hour = 0, minute = 0] = time.split(":").map(Number);
-      at.setDate(at.getDate() - daysAgo);
-      at.setHours(hour, minute, 0, 0);
       const tags = hashtagsIn(body).map((name) => this.tag(name));
-      const message = { id: nextId("message"), body, tags, taskId: null, docId: null, createdAt: at.toISOString(), ...became };
+      const message = { id: nextId("message"), body, tags, taskId: null, docId: null, createdAt: moment(daysAgo, time), ...became };
       world.messages.push(message);
       return message;
+    },
+    /** Something in the activity of a task, so many days ago at a time of day. */
+    told(task: Task, what: Happened, daysAgo: number, time: string, byAi = false) {
+      world.timeline.push({ id: nextId("line"), taskId: task.id, at: moment(daysAgo, time), byAi, what });
+      world.timeline.sort((a, b) => a.at.localeCompare(b.at));
     },
     step(task: Task, text: string, done: boolean) {
       world.details[task.id]?.checklist.push({ id: nextId("step"), text, done, sortKey: nextKey() });

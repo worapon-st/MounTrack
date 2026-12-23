@@ -8,6 +8,7 @@ import { linkCount, LinkedFrom, useBacklinks } from "@/features/docs/linked-from
 import { useShell } from "@/features/shell/shell-context";
 import { TimeSection } from "@/features/time/time-section";
 import { cn } from "@/lib/cn";
+import { Activity } from "./activity";
 import { Checklist } from "./checklist";
 import { Dependencies, hasDependencies } from "./dependencies";
 import { Description } from "./description";
@@ -88,6 +89,7 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
         </div>
       )}
       <LinksHere task={task} />
+      <Activity taskId={task.id} />
     </div>
   );
 }

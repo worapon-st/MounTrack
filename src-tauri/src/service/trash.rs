@@ -73,7 +73,9 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
             vec![at(ItemKind::Space, "space_id"), at(ItemKind::List, "list_id")]
         }
         ItemKind::Task => vec![at(ItemKind::List, "list_id"), at(ItemKind::Task, "parent_id")],
-        ItemKind::ChecklistItem | ItemKind::TimeEntry => vec![at(ItemKind::Task, "task_id")],
+        ItemKind::ChecklistItem | ItemKind::TimeEntry | ItemKind::Comment => {
+            vec![at(ItemKind::Task, "task_id")]
+        }
         ItemKind::FieldOption => vec![at(ItemKind::Field, "field_id")],
         ItemKind::Resource => vec![named("item_kind", "item_id")?],
         ItemKind::View => vec![named("scope_kind", "scope_id")?],
@@ -83,8 +85,9 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
 
 /// Removes everything in Trash for good, with its history. Undo stops here.
 pub(super) fn empty(change: &Change) -> Result<()> {
-    const KINDS: [ItemKind; 14] = [
+    const KINDS: [ItemKind; 15] = [
         ItemKind::Message,
+        ItemKind::Comment,
         ItemKind::Doc,
         ItemKind::ChecklistItem,
         ItemKind::TimeEntry,
@@ -169,6 +172,7 @@ pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
         (ItemKind::Tag, "name", "''".into()),
         (ItemKind::Doc, "title", "(SELECT title FROM doc WHERE id = item.parent_id)".into()),
         (ItemKind::Message, FIRST_LINE, "''".into()),
+        (ItemKind::Comment, FIRST_LINE, "(SELECT title FROM task WHERE id = item.task_id)".into()),
         (ItemKind::Field, "name", format!("coalesce({LIST}, {SPACE})")),
         (ItemKind::FieldOption, "name", "(SELECT name FROM custom_field WHERE id = item.field_id)".into()),
         (

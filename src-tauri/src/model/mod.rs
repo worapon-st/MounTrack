@@ -6,6 +6,7 @@ mod item;
 mod message;
 mod recurrence;
 mod time;
+mod timeline;
 mod view;
 mod window;
 
@@ -15,5 +16,6 @@ pub use item::*;
 pub use message::*;
 pub use recurrence::*;
 pub use time::*;
+pub use timeline::*;
 pub use view::*;
 pub use window::*;

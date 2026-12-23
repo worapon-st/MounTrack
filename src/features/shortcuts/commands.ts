@@ -23,6 +23,7 @@ import {
   Layers,
   ListChecks,
   ListPlus,
+  MessageSquarePlus,
   Moon,
   PanelLeft,
   PanelRight,
@@ -130,6 +131,7 @@ function taskCommands(shell: Shell): AppCommand[] {
       if (rename) rename();
       else shell.setOverlay({ kind: "rename", item: { kind: "task", id } });
     }),
+    { ...task("comment", "Write a comment", MessageSquarePlus, [key("KeyC", undefined, shift)], () => undefined), available: () => viewKeys().comment !== undefined, run: () => viewKeys().comment?.() },
     task("open", "Open beside the list", PanelRight, [key("Enter")], () => viewKeys().open?.(false)),
     task("open-tab", "Open in a tab", AppWindow, [key("Enter", "Enter", mod)], () => viewKeys().open?.(true)),
     task("select", "Select or unselect", SquareCheck, [key("KeyX")], () => viewKeys().toggle?.()),

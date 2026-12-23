@@ -1,15 +1,15 @@
 import { useId, type KeyboardEvent } from "react";
 import { useDraft } from "@/features/task/use-draft";
 
-type EditNoteProps = { body: string; onSave: (body: string) => Promise<string | undefined>; onDone: () => void };
+type EditNoteProps = { label?: string; body: string; onSave: (body: string) => Promise<string | undefined>; onDone: () => void };
 
-/** The text of a note while it is changed. Enter or leaving keeps it, Escape does not. */
-export function EditNote({ body, onSave, onDone }: EditNoteProps) {
+/** The text of a note or a comment while it is changed. Enter or leaving keeps it, Escape does not. */
+export function EditNote({ label = "Note", body, onSave, onDone }: EditNoteProps) {
   const draft = useDraft({ value: body, onSave, clean: (text) => text.trim() });
   const error = useId();
 
   async function finish(field: HTMLElement, stay: boolean) {
-    const row = field.closest<HTMLElement>("[data-note]");
+    const row = field.closest("li");
     if ((await draft.save()) !== undefined) return;
     onDone();
     if (stay) row?.focus();
@@ -23,7 +23,7 @@ export function EditNote({ body, onSave, onDone }: EditNoteProps) {
       event.stopPropagation();
       draft.restore();
       onDone();
-      field.closest<HTMLElement>("[data-note]")?.focus();
+      field.closest("li")?.focus();
     } else if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void finish(field, true);
@@ -35,7 +35,7 @@ export function EditNote({ body, onSave, onDone }: EditNoteProps) {
       <textarea
         autoFocus
         rows={1}
-        aria-label="Note"
+        aria-label={label}
         aria-invalid={draft.refused ? true : undefined}
         aria-describedby={draft.refused ? error : undefined}
         value={draft.text}

@@ -23,6 +23,8 @@ export interface ViewKeys {
   open?: (inTab: boolean) => void;
   /** Changes the title in place, where the view can. */
   rename?: () => void;
+  /** To the field for a comment on the task. */
+  comment?: () => void;
   toggle?: () => void;
   selectAll?: () => void;
   /** Escape: closes the panel, or empties the selection. */

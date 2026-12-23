@@ -153,7 +153,6 @@ async function theOrderICreatedSurvivesARestart() {
   await second.closeFromOutside();
 
   const third = await launch("order");
-  await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
   await expect(third.page.getByRole("textbox", { name: "Description" })).toHaveText("ขุดดินก่อนฝนตก and then rest");
   await third.close();
   return "cards were where I put them, and text typed just before closing was saved";
@@ -247,6 +246,11 @@ async function aRunningTimerSurvivesARestart() {
   };
   await expect(timer(first.page)).toContainText("Dig");
   await expect.poll(() => clock(first.page)).toBeGreaterThan(0);
+  await first.page.locator("[data-task]").filter({ hasText: "Dig" }).focus();
+  await keyboard.press("Control+Enter");
+  await first.page.getByRole("textbox", { name: "Write a comment" }).fill("ดินแข็งมาก");
+  await keyboard.press("Enter");
+  await expect(first.page.locator("[data-comment]")).toContainText("ดินแข็งมาก");
   const started = Date.now() - (await clock(first.page)) * 1000;
   await first.close();
   await new Promise((resolve) => setTimeout(resolve, 4_000));
@@ -259,12 +263,14 @@ async function aRunningTimerSurvivesARestart() {
   await second.page.screenshot({ path: "shots/real-app-timer.png" });
   await timer(second.page).getByRole("button", { name: "Stop the timer" }).click();
   await expect(timer(second.page)).toBeHidden();
+  const activity = second.page.getByRole("list", { name: "Activity" }).locator(":scope > li");
+  await expect(activity).toHaveText([/Created/, /Started the timer/, /ดินแข็งมาก/, /Stopped the timer after/]);
+  await second.page.screenshot({ path: "shots/real-app-activity.png" });
   await second.close();
 
   const third = await launch("timer");
   await expect(third.page.getByRole("tab", { selected: true })).toBeVisible();
   await expect(timer(third.page)).toBeHidden();
-  await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
   await expect(third.page.getByRole("button", { name: "Start the timer: 1m" })).toBeVisible();
   await third.close();
   return `it showed ${shown}s after a restart, ${real.toFixed(1)}s after it began, and stayed stopped once stopped`;
