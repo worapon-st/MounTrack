@@ -89,6 +89,7 @@ mod tests {
             "C:\\x.exe",
             "\\\\server\\x.exe",
             "two words.com",
+            "doc:0190-ab",
             "",
             "https://",
         ] {

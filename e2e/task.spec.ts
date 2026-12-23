@@ -65,18 +65,18 @@ test("the description saves itself and never loses what was typed", async ({ pag
   // Saved while the field still has the focus, so the undo step is there.
   await page.waitForTimeout(1200);
   await expect(text).toBeFocused();
-  await text.press("End");
+  await text.press("Control+End");
   await page.keyboard.type(", and more");
   // Leaving through the arrow, before the second save.
   await panel.getByRole("button", { name: "Next task" }).click();
   await page.getByRole("complementary").getByRole("button", { name: "Previous task" }).click();
-  await expect(text).toHaveValue("First thought, and more");
+  await expect(text).toHaveText("First thought, and more");
 
   // Going away by closing the tab, with the focus still in the text.
   await page.getByRole("complementary").getByRole("button", { name: "Open in a tab" }).click();
   await page.getByRole("textbox", { name: "Description" }).fill("Left in the middle");
   await page.keyboard.press("Control+KeyW");
-  await expect(text).toHaveValue("Left in the middle");
+  await expect(text).toHaveText("Left in the middle");
 });
 
 test("a description that cannot be saved stays, also after leaving the task", async ({ page }) => {
@@ -87,7 +87,7 @@ test("a description that cannot be saved stays, also after leaving the task", as
   await expect(panel.getByRole("alert")).toContainText("Your text is still here");
   await panel.getByRole("button", { name: "Next task" }).click();
   await page.getByRole("complementary").getByRole("button", { name: "Previous task" }).click();
-  await expect(text).toHaveValue("Precious");
+  await expect(text).toHaveText("Precious");
 });
 
 test("undo brings the old description back", async ({ page }) => {
@@ -97,7 +97,7 @@ test("undo brings the old description back", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(panel).toBeVisible();
   await page.keyboard.press("Control+KeyZ");
-  await expect(text).toHaveValue(/^Follow the tables/);
+  await expect(text).toHaveText(/^Follow the tables/);
 });
 
 test("the chips change the properties", async ({ page }) => {

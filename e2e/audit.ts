@@ -50,7 +50,8 @@ export function audit(page: Page): Promise<string[]> {
       }
       const hiddenLabel = box.width <= 1 || box.height <= 1;
       if (!ownText || hiddenLabel || el.closest(".sr-only, [aria-hidden=true], :disabled")) continue;
-      if (style.overflowY === "hidden" && el.scrollHeight > el.clientHeight + 1) {
+      // A text that ends in an ellipsis after some lines is shortened on purpose.
+      if (style.webkitLineClamp === "none" && style.overflowY === "hidden" && el.scrollHeight > el.clientHeight + 1) {
         problems.push(`Cut off at the top or bottom by ${el.scrollHeight - el.clientHeight}px: ${name(el)}`);
       }
       const back = backdrop(el);

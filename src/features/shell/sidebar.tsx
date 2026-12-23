@@ -1,6 +1,7 @@
 import { Moon, PanelLeft, Plus, Search, Sun } from "lucide-react";
 import { motion } from "motion/react";
-import { useMemo, type KeyboardEvent } from "react";
+import { useMemo } from "react";
+import { docMenu } from "@/features/docs/doc-menu";
 import { deleteItems } from "@/features/places/delete-items";
 import { favouriteItem, placeMenu } from "@/features/places/place-menu";
 import type { Scope } from "@/features/data/workspace";
@@ -12,7 +13,7 @@ import { useTiming } from "@/lib/motion";
 import { useToday } from "@/lib/use-today";
 import { BrandMark } from "./brand-mark";
 import { useShell } from "./shell-context";
-import { SidebarGroup, SidebarRow, TreeRow } from "./sidebar-row";
+import { SidebarGroup, SidebarRow, stepThroughRows, TreeRow } from "./sidebar-row";
 
 const mainPages = ["today", "projects", "docs", "graph", "chat"] as const;
 
@@ -32,7 +33,7 @@ export function Sidebar() {
         collapsed={collapsed}
         icon={<Icon aria-hidden />}
         label={label}
-        active={active === kind}
+        active={active === kind || (kind === "docs" && active.startsWith("doc:"))}
         count={kind === "today" ? dueToday : 0}
         onClick={() => shell.open({ kind })}
       />
@@ -110,12 +111,17 @@ export function Sidebar() {
 /** A favourite is a second way to an item, so it is never marked as the place I am in. */
 function FavouriteRow({ target }: { target: ItemTarget }) {
   const shell = useShell();
-  const menu = () => (target.kind === "task" ? [favouriteItem(shell, target)] : placeMenu(shell, target));
+  const { workspace } = shell;
+  const menu = () => {
+    if (target.kind === "task" || target.kind === "tag") return [favouriteItem(shell, target)];
+    const doc = target.kind === "doc" ? workspace.doc.get(target.id) : undefined;
+    return target.kind === "doc" ? (doc ? docMenu(shell, doc) : []) : placeMenu(shell, target);
+  };
   return (
     <TreeRow
       depth={0}
-      icon={<TargetIcon target={target} workspace={shell.workspace} />}
-      label={labelOf(target, shell.workspace)}
+      icon={<TargetIcon target={target} workspace={workspace} />}
+      label={labelOf(target, workspace)}
       menu={menu}
       onClick={() => shell.open(target)}
     />
@@ -177,14 +183,4 @@ function Spaces({ active }: { active: string }) {
       )}
     </SidebarGroup>
   );
-}
-
-/** Up and down walk through the rows, so the tree needs no long row of Tab presses. */
-function stepThroughRows(event: KeyboardEvent<HTMLElement>) {
-  const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (!by || event.ctrlKey || event.defaultPrevented) return;
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not([tabindex='-1'])")];
-  const next = rows[rows.indexOf(document.activeElement as HTMLElement) + by];
-  event.preventDefault();
-  next?.focus();
 }

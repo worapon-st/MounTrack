@@ -21,10 +21,12 @@ type SidebarRowProps = {
   onKeyDown?: (event: KeyboardEvent) => void;
   /** How deep it is in the tree of spaces. */
   depth?: number;
+  /** The rows that share one highlight, which moves between them. */
+  group?: string;
 };
 
 export function SidebarRow(props: SidebarRowProps) {
-  const { icon, label, description, collapsed, active, strong, expanded, count = 0, onClick, onKeyDown, depth } = props;
+  const { icon, label, description, collapsed, active, strong, expanded, count = 0, onClick, onKeyDown, depth, group = "sidebar" } = props;
   const inTree = depth !== undefined;
   return (
     <button
@@ -45,7 +47,7 @@ export function SidebarRow(props: SidebarRowProps) {
         !active && "hover:bg-foreground/5",
       )}
     >
-      {active && <Highlight group="sidebar" />}
+      {active && <Highlight group={group} />}
       <span
         className={cn(
           "relative grid size-4.5 shrink-0 place-items-center transition-[scale] duration-150 group-hover/row:scale-110 [&_svg]:stroke-[1.75]",
@@ -127,4 +129,14 @@ export function SidebarGroup({ label, add, children }: SidebarGroupProps) {
       {open && children}
     </section>
   );
+}
+
+/** Up and down walk through the rows, so the tree needs no long row of Tab presses. */
+export function stepThroughRows(event: KeyboardEvent<HTMLElement>) {
+  const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+  if (!by || event.ctrlKey || event.defaultPrevented) return;
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not([tabindex='-1'])")];
+  const next = rows[rows.indexOf(document.activeElement as HTMLElement) + by];
+  event.preventDefault();
+  next?.focus();
 }

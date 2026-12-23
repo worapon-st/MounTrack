@@ -20,7 +20,7 @@ export function deleteItems({ workspace, run, undo, changeTabs }: Shell, items: 
 }
 
 export function nameOf(workspace: Workspace, { kind, id }: ItemRef): string {
-  if (kind === "task") return workspace.task.get(id)?.title ?? "";
+  if (kind === "task" || kind === "doc") return workspace[kind].get(id)?.title ?? "";
   if (kind === "space" || kind === "folder" || kind === "list" || kind === "status" || kind === "tag" || kind === "field") {
     return workspace[kind].get(id)?.name ?? "";
   }
@@ -33,6 +33,7 @@ function contentsOf(workspace: Workspace, item: ItemRef): string[] {
   const { kind, id } = item;
   const own = `${kind}:${id}`;
   if (kind === "task") return [own, ...(workspace.subtasks.get(id) ?? []).map((task) => `task:${task.id}`)];
+  if (kind === "doc") return [own, ...(workspace.docsIn.get(id) ?? []).flatMap((doc) => contentsOf(workspace, { kind, id: doc.id }))];
   if (kind !== "space" && kind !== "folder" && kind !== "list") return [];
   const lists = new Set(listsIn(workspace, { kind, id }).map((list) => list.id));
   const folders = kind === "space" ? workspace.structure.folders.filter((folder) => folder.spaceId === id) : [];

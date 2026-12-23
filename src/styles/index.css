@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/anuphan";
 @import "@fontsource-variable/geist-mono";
+@import "./writing.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

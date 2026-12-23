@@ -9,14 +9,23 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::read;
+use super::{read, search};
 use crate::error::{AppError, Result};
-use crate::model::{Delta, ItemKind, LogAction};
+use crate::model::{Delta, ItemKind, ItemRef, LogAction};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Actor {
     Me,
     Ai,
+}
+
+impl Actor {
+    fn word(self) -> &'static str {
+        match self {
+            Actor::Me => "me",
+            Actor::Ai => "ai",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +48,7 @@ pub(super) struct Change<'a> {
     /// Items of this kind are not logged for now.
     quiet: Cell<Option<ItemKind>>,
     tasks: RefCell<BTreeSet<String>>,
+    docs: RefCell<BTreeSet<String>>,
     structure: Cell<bool>,
     reload: Cell<bool>,
 }
@@ -72,6 +82,7 @@ pub(super) fn revert(
         reverts,
         quiet: Cell::default(),
         tasks: RefCell::default(),
+        docs: RefCell::default(),
         structure: Cell::default(),
         reload: Cell::default(),
     };
@@ -94,6 +105,7 @@ pub(super) fn table(kind: ItemKind) -> &'static str {
         ItemKind::FieldOption => "field_option",
         ItemKind::Resource => "resource",
         ItemKind::View => "saved_view",
+        ItemKind::Doc => "doc",
     }
 }
 
@@ -178,6 +190,47 @@ impl Change<'_> {
         self.log(kind, id, action, Some(current), Some(wanted))
     }
 
+    /// Saves a long text while it is being written. It goes on with the last change
+    /// when that was the same text, so Undo takes back a stretch of writing and
+    /// not every pause in it.
+    pub fn write_text(&self, kind: ItemKind, id: &str, column: &str, text: &str) -> Result<()> {
+        let after = |text: &str| Row::from_iter([(column.to_string(), Value::from(text))]);
+        let going_on: Option<(i64, String)> = self
+            .tx
+            .prepare_cached(
+                "SELECT seq, before ->> ?5 FROM activity AS a
+                 WHERE seq = (SELECT max(seq) FROM activity) AND mode = 'do' AND action = 'update'
+                   AND entity = ?1 AND entity_id = ?2 AND actor = ?3
+                   AND created_at > strftime('%Y-%m-%dT%H:%M:%fZ', ?4, '-10 minutes')
+                   AND (SELECT group_concat(key) FROM json_each(a.after)) = ?5
+                   AND (SELECT count(*) FROM activity WHERE change_id = a.change_id) = 1",
+            )?
+            .query_row(params![word(kind)?, id, self.actor.word(), self.at, column], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .optional()?;
+        let Some((entry, before)) = going_on else { return self.update(kind, id, after(text)) };
+        if self.text(kind, id, column)?.as_deref() == Some(text) {
+            return Ok(());
+        }
+        self.tx
+            .prepare_cached(&format!(
+                "UPDATE {} SET {} = ?, updated_at = ? WHERE id = ?",
+                table(kind),
+                quoted(column)
+            ))?
+            .execute(params![text, self.at, id])?;
+        if before == text {
+            // Written and taken back again, so there is nothing left to undo.
+            self.tx.execute("DELETE FROM activity WHERE seq = ?", [entry])?;
+        } else {
+            self.tx
+                .prepare_cached("UPDATE activity SET after = ? WHERE seq = ?")?
+                .execute(params![Value::Object(after(text)).to_string(), entry])?;
+        }
+        self.show(kind, id, LogAction::Update, Some(&after(text)))
+    }
+
     /// The columns of one row, in Trash or not. None when there is no such row.
     pub fn row(&self, kind: ItemKind, id: &str, columns: &str) -> Result<Option<Row>> {
         let mut query =
@@ -204,6 +257,7 @@ impl Change<'_> {
             ItemKind::Folder => "live_folder",
             ItemKind::List => "live_list",
             ItemKind::Task => "live_task",
+            ItemKind::Doc => "live_doc",
             _ => table(kind),
         };
         self.tx
@@ -213,15 +267,16 @@ impl Change<'_> {
             .ok_or_else(gone)
     }
 
-    /// Notes what happened to an item, and what the UI has to show again.
-    pub fn log(
-        &self,
-        kind: ItemKind,
-        id: &str,
-        action: LogAction,
-        before: Option<Row>,
-        after: Option<Row>,
-    ) -> Result<()> {
+    /// Brings search up to date, and notes what the UI has to show again.
+    fn show(&self, kind: ItemKind, id: &str, action: LogAction, after: Option<&Row>) -> Result<()> {
+        let changed = |column: &str| after.is_some_and(|row| row.contains_key(column));
+        if search::has_text(kind) && (changed("title") || changed("description") || changed("body")) {
+            search::refresh(
+                self.tx,
+                &ItemRef { kind, id: id.into() },
+                action == LogAction::Update && changed("title"),
+            )?;
+        }
         let moved_in_or_out = matches!(action, LogAction::Delete | LogAction::Restore);
         match kind {
             ItemKind::Task => {
@@ -240,12 +295,17 @@ impl Change<'_> {
                         .query_row("SELECT task_id FROM checklist_item WHERE id = ?", [id], |r| r.get(0))?;
                 self.tasks.borrow_mut().insert(task);
             }
+            // The text of a doc is loaded apart from the tree.
+            ItemKind::Doc if action == LogAction::Update && changed("body") => {
+                self.docs.borrow_mut().insert(id.into());
+            }
             _ => {
                 self.structure.set(true);
                 let shows_on_tasks = match action {
-                    LogAction::Delete | LogAction::Restore => {
-                        !matches!(kind, ItemKind::Status | ItemKind::Resource | ItemKind::View)
-                    }
+                    LogAction::Delete | LogAction::Restore => !matches!(
+                        kind,
+                        ItemKind::Status | ItemKind::Resource | ItemKind::View | ItemKind::Doc
+                    ),
                     // A task lists its tags by name and its choices in the order of the options.
                     LogAction::Update => matches!(kind, ItemKind::Tag | ItemKind::FieldOption),
                     _ => false,
@@ -255,6 +315,19 @@ impl Change<'_> {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Notes what happened to an item.
+    pub fn log(
+        &self,
+        kind: ItemKind,
+        id: &str,
+        action: LogAction,
+        before: Option<Row>,
+        after: Option<Row>,
+    ) -> Result<()> {
+        self.show(kind, id, action, after.as_ref())?;
         if self.quiet.get() == Some(kind) {
             return Ok(());
         }
@@ -262,10 +335,6 @@ impl Change<'_> {
             Mode::Do => "do",
             Mode::Undo => "undo",
             Mode::Redo => "redo",
-        };
-        let actor = match self.actor {
-            Actor::Me => "me",
-            Actor::Ai => "ai",
         };
         let text = |row: Option<Row>| row.map(|row| Value::Object(row).to_string());
         self.tx
@@ -278,7 +347,7 @@ impl Change<'_> {
                 self.id,
                 mode,
                 self.reverts,
-                actor,
+                self.actor.word(),
                 word(kind)?,
                 id,
                 word(action)?,
@@ -308,7 +377,8 @@ impl Change<'_> {
         let shown: BTreeSet<&str> = tasks.iter().map(|task| task.id.as_str()).collect();
         let removed = touched.iter().filter(|id| !shown.contains(id.as_str())).cloned().collect();
         let structure = self.structure.get().then(|| read::structure(self.tx)).transpose()?;
-        Ok(Delta { id, structure, tasks, removed, reload: self.reload.get() })
+        let docs = self.docs.borrow().iter().cloned().collect();
+        Ok(Delta { id, structure, tasks, removed, docs, reload: self.reload.get() })
     }
 }
 

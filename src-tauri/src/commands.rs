@@ -10,9 +10,10 @@ use tauri::{AppHandle, Manager, State};
 use crate::backup::{self, BackupStatus};
 use crate::db;
 use crate::error::Result;
+use crate::export;
 use crate::model::{
-    Action, ChangeLine, Delta, ItemRef, OpenTabs, Reverted, Settings, Structure, TabTarget, Task, TaskDetail,
-    TrashItem,
+    Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, OpenTabs, Reverted,
+    SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TrashItem,
 };
 use crate::service::{self, Actor, workspace};
 
@@ -126,6 +127,38 @@ pub fn load_changes(db: State<Db>, item: ItemRef) -> Result<Vec<ChangeLine>> {
 #[tauri::command(async)]
 pub fn load_trash(db: State<Db>) -> Result<Vec<TrashItem>> {
     db.with(|conn| service::trash(conn))
+}
+
+#[tauri::command(async)]
+pub fn load_doc(db: State<Db>, id: String) -> Result<DocDetail> {
+    db.with(|conn| service::doc_detail(conn, &id))
+}
+
+#[tauri::command(async)]
+pub fn load_doc_versions(db: State<Db>, id: String) -> Result<Vec<DocVersion>> {
+    db.with(|conn| service::doc_versions(conn, &id))
+}
+
+#[tauri::command(async)]
+pub fn load_backlinks(db: State<Db>, item: ItemRef) -> Result<Vec<Backlink>> {
+    db.with(|conn| service::backlinks(conn, &item))
+}
+
+#[tauri::command(async)]
+pub fn load_links(db: State<Db>) -> Result<Vec<Link>> {
+    db.with(|conn| service::links(conn))
+}
+
+#[tauri::command(async)]
+pub fn search(db: State<Db>, text: String) -> Result<Vec<SearchHit>> {
+    db.with(|conn| service::search(conn, &text, 30))
+}
+
+/// Reads everything first, so the app can be used while the files are written.
+#[tauri::command(async)]
+pub fn export_files(db: State<Db>, folder: PathBuf) -> Result<Exported> {
+    let export = db.with(|conn| export::read(conn))?;
+    export::save(export, &folder)
 }
 
 #[tauri::command(async)]

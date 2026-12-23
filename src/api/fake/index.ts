@@ -2,6 +2,7 @@ import type { Api } from "../contract";
 import type { Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settings, TabTarget } from "../types.gen";
 import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./act";
 import type { World } from "./build";
+import { backlinksTo, linksIn, searchIn } from "./docs";
 import { scenarioNamed } from "./scenarios";
 
 interface Moment {
@@ -41,8 +42,9 @@ export function createFakeApi(name = "empty"): Api {
     const tasks = next.tasks.filter((task) => before.get(task.id) !== task);
     const removed = [...before.keys()].filter((task) => !after.has(task));
     const structure = next.structure === world.structure ? null : next.structure;
+    const docs = Object.keys(next.texts).filter((doc) => next.texts[doc] !== world.texts[doc]);
     world = next;
-    return { id, structure, tasks, removed, reload: false };
+    return { id, structure, tasks, removed, docs, reload: false };
   }
 
   function note(outcome: Outcome) {
@@ -96,6 +98,19 @@ export function createFakeApi(name = "empty"): Api {
           return history.filter((line) => lists.has(line.listId)).slice(0, 10);
         }),
       trash: () => answer(() => trash.map(({ item, name, place, deletedAt }) => ({ item, name, place, deletedAt }))),
+      doc: (id) =>
+        answer(() => {
+          const { body, updatedAt } = world.texts[id] ?? refuse("That doc is no longer here.");
+          return { body, updatedAt };
+        }, failLoad),
+      versions: (id) => answer(() => world.texts[id]?.versions ?? []),
+      backlinks: (item) => answer(() => backlinksTo(world, item)),
+      links: () => answer(() => linksIn(world), failLoad),
+    },
+    search: (text) => answer(() => searchIn(world, text)),
+    files: {
+      export: () =>
+        answer(() => ({ folder: "E:\\Notes\\Workbench export", docs: world.structure.docs.length, tasks: world.tasks.length }), failSave),
     },
     write: (action) =>
       answer(() => {
@@ -158,9 +173,8 @@ export function createFakeApi(name = "empty"): Api {
 }
 
 /** The real one rejects with a plain object too. */
-function refuse(): never {
-   
-  throw { kind: "storage", message: "The database refused the change. The disk is full." };
+function refuse(message = "The database refused the change. The disk is full."): never {
+  throw { kind: "storage", message };
 }
 
 const HOME = "C:\\Users\\me\\AppData\\Roaming\\app.workbench.desktop\\backups";

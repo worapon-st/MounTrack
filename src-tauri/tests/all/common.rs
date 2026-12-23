@@ -179,3 +179,23 @@ pub fn subtask(parent: &str, title: &str) -> Action {
 pub fn after(task: &str) -> Vec<TaskEdit> {
     vec![TaskEdit::After(Some(task.into()))]
 }
+
+/// Docs.
+impl App {
+    pub fn doc(&mut self, title: &str, body: &str) -> String {
+        self.make(Action::CreateDoc { parent_id: None, title: title.into(), body: body.into() })
+    }
+
+    pub fn edit_doc(&mut self, id: &str, edits: Vec<DocEdit>) -> Delta {
+        self.act(Action::EditDoc { id: id.into(), edits })
+    }
+
+    pub fn body(&self, id: &str) -> String {
+        service::doc_detail(&self.conn, id).unwrap().body
+    }
+
+    /// The titles that a search finds, the best first.
+    pub fn found(&self, text: &str) -> Vec<String> {
+        service::search(&self.conn, text, 30).unwrap().into_iter().map(|hit| hit.title).collect()
+    }
+}

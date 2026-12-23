@@ -1,6 +1,8 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { ListPlus, Plus } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { api } from "@/api";
 import { Dialog } from "@/components/ui/dialog";
 import { Keys } from "@/components/ui/keys";
 import type { AppCommand } from "@/features/shortcuts/commands";
@@ -8,7 +10,7 @@ import { keyLabels, type Shortcut } from "@/features/shortcuts/shortcut";
 import { viewKeys } from "@/features/shortcuts/view-keys";
 import { useShell } from "@/features/shell/shell-context";
 import { TargetIcon } from "@/features/tabs/targets";
-import { search } from "./search";
+import { cutAtWords, search } from "./search";
 
 type PaletteProps = { commands: AppCommand[]; onClose: () => void };
 
@@ -19,7 +21,16 @@ export function Palette({ commands, onClose }: PaletteProps) {
   const { workspace, open, setOverlay } = useShell();
   const [text, setText] = useState("");
   const typed = text.trim();
-  const sections = useMemo(() => search(workspace, commands, text), [workspace, commands, text]);
+  const { data: hits } = useQuery({
+    queryKey: ["search", typed],
+    queryFn: () => api.search(typed),
+    enabled: typed.length > 1,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const found = typed.length > 1 ? hits : undefined;
+  const sections = useMemo(() => search(workspace, commands, text, found), [workspace, commands, text, found]);
   const choose = (run: () => void) => () => {
     onClose();
     run();
@@ -31,7 +42,7 @@ export function Palette({ commands, onClose }: PaletteProps) {
         <Command.Input
           value={text}
           onValueChange={setText}
-          placeholder="Find a task, a list or an action"
+          placeholder="Find a task, a doc, a place or an action"
           className="h-13 w-full border-b bg-transparent px-4.5 text-body outline-none placeholder:text-muted-foreground"
         />
         <Command.List className="scroll-quiet max-h-[min(26rem,58vh)] overflow-y-auto p-2">
@@ -55,7 +66,7 @@ export function Palette({ commands, onClose }: PaletteProps) {
                         id={entry.target.id}
                         icon={<TargetIcon target={entry.target} workspace={workspace} className="size-4 text-muted-foreground" />}
                         title={entry.title}
-                        hint={entry.place}
+                        {...(entry.kind === "text" ? { text: <Marked text={entry.text} words={typed} /> } : { hint: entry.place })}
                         onSelect={choose(() => open(entry.target))}
                       />
                     ),
@@ -99,25 +110,44 @@ function Group({ heading, children }: { heading: string; children: ReactNode }) 
   );
 }
 
+/** The text with the words that were typed standing out. */
+function Marked({ text, words }: { text: string; words: string }) {
+  return cutAtWords(text, words).map((part, i) =>
+    // Every second part is one of the words.
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <span key={i} className="font-medium text-foreground">
+        {part}
+      </span>
+    ),
+  );
+}
+
 type ItemProps = {
   id: string;
   icon: ReactNode;
   title: string;
   /** Where it is, because names repeat. */
   hint?: string;
+  /** The words around what was found. */
+  text?: ReactNode;
   shortcut?: Shortcut | undefined;
   onSelect: () => void;
 };
 
-function Item({ id, icon, title, hint, shortcut, onSelect }: ItemProps) {
+function Item({ id, icon, title, hint, text, shortcut, onSelect }: ItemProps) {
   return (
     <Command.Item
       value={id}
       onSelect={onSelect}
-      className="flex h-9.5 items-center gap-3 rounded-md px-2.5 select-none data-[selected=true]:bg-accent"
+      className="flex min-h-9.5 items-center gap-3 rounded-md px-2.5 py-1.5 select-none data-[selected=true]:bg-accent"
     >
       {icon}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{title}</span>
+        {text && <span className="block truncate text-meta text-muted-foreground">{text}</span>}
+      </span>
       {hint && <span className="max-w-2/5 truncate text-meta text-muted-foreground">{hint}</span>}
       {shortcut && <Keys keys={keyLabels(shortcut)} />}
     </Command.Item>

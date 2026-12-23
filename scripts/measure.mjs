@@ -164,6 +164,15 @@ async function measureEdits(page) {
     return time;
   })));
 
+  // Two letters are not in the index, so every text is read. That is the slowest search there is.
+  for (const typed of ["th", "keyboard", "น้ำ"]) {
+    note(`Search every text for "${typed}"`, null, await times(6, () => page.evaluate(async (text) => {
+      const started = performance.now();
+      await window.__TAURI_INTERNALS__.invoke("search", { text });
+      return performance.now() - started;
+    }, typed)));
+  }
+
   await show(page, "Backlog", "Digit2");
   note("Change a status on the board", EDIT, await times(6, () => page.evaluate(async () => {
     const card = document.querySelectorAll("[data-column]")[0].querySelector("[data-task]");

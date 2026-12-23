@@ -3,6 +3,7 @@ import {
   CircleHelp,
   FileText,
   Folder,
+  Hash,
   House,
   Layers,
   List,
@@ -41,11 +42,12 @@ export const pages: Record<PageKind, { label: string; icon: LucideIcon }> = {
 export const listIcon = ({ summary, status, startDate, dueDate }: Project): LucideIcon =>
   summary !== "" || status !== null || startDate !== null || dueDate !== null ? Box : List;
 
-const itemNames = { space: "space", folder: "folder", list: "list", task: "task" };
+export const itemNames = { space: "space", folder: "folder", list: "list", task: "task", doc: "doc", tag: "tag" };
 
 export function labelOf(target: TabTarget, workspace: Workspace): string {
   if (!isItem(target)) return pages[target.kind].label;
-  const name = target.kind === "task" ? workspace.task.get(target.id)?.title : workspace[target.kind].get(target.id)?.name;
+  const item = workspace[target.kind].get(target.id);
+  const name = item && ("title" in item ? item.title : item.name);
   return name ?? `Missing ${itemNames[target.kind]}`;
 }
 
@@ -71,6 +73,8 @@ function placeIcon(target: TabTarget, workspace: Workspace): LucideIcon {
   if (!isItem(target)) return pages[target.kind].icon;
   if (target.kind === "space") return Layers;
   if (target.kind === "folder") return Folder;
+  if (target.kind === "tag") return Hash;
+  if (target.kind === "doc") return workspace.docsIn.has(target.id) ? Folder : FileText;
   const list = target.kind === "list" ? workspace.list.get(target.id) : undefined;
   return list ? listIcon(list.project) : CircleHelp;
 }

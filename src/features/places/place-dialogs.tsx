@@ -61,17 +61,20 @@ export function NewListDialog({ spaceId, folderId, onClose }: { spaceId: string;
 export function RenameDialog({ item, onClose }: { item: ItemRef; onClose: () => void }) {
   const { workspace, write } = useShell();
   const kind = kindNames[item.kind][0];
-  const task = item.kind === "task";
+  const { id } = item;
+  const rename = (name: string): Action => {
+    if (item.kind === "task") return { kind: "editTasks", ids: [id], edits: [{ set: "title", to: name }] };
+    if (item.kind === "doc") return { kind: "editDoc", id, edits: [{ set: "title", to: name }] };
+    return { kind: "rename", item, name };
+  };
   return (
     <NameDialog
       title={`Rename ${kind}`}
-      label={task ? "Title" : "Name"}
+      label={item.kind === "task" || item.kind === "doc" ? "Title" : "Name"}
       initial={nameOf(workspace, item)}
       action="Rename"
       onSubmit={async (name) => {
-        await write(
-          task ? { kind: "editTasks", ids: [item.id], edits: [{ set: "title", to: name }] } : { kind: "rename", item, name },
-        );
+        await write(rename(name));
         onClose();
       }}
       onClose={onClose}

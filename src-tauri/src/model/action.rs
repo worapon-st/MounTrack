@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    FieldType, FieldValue, ItemKind, ItemRef, Layout, Priority, StatusCategory, Structure, Task, ViewConfig,
+    DocEdit, FieldType, FieldValue, ItemKind, ItemRef, Layout, Priority, StatusCategory, Structure, Task,
+    ViewConfig,
 };
 
 /// Everything that can change my data. One action is one step for Undo.
@@ -108,6 +109,19 @@ pub enum Action {
         layout: Layout,
         config: ViewConfig,
     },
+    CreateDoc {
+        parent_id: Option<String>,
+        title: String,
+        body: String,
+    },
+    EditDoc {
+        id: String,
+        edits: Vec<DocEdit>,
+    },
+    AppendToDoc {
+        id: String,
+        text: String,
+    },
     Delete {
         items: Vec<ItemRef>,
     },
@@ -169,6 +183,8 @@ pub struct Delta {
     pub tasks: Vec<Task>,
     /// Tasks that are no longer shown.
     pub removed: Vec<String>,
+    /// Docs whose text changed.
+    pub docs: Vec<String>,
     /// A whole space, folder or list left or came back, so load the tasks again.
     pub reload: bool,
 }

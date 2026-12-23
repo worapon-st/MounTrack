@@ -8,6 +8,8 @@ import { ComponentsPage } from "@/features/components/components-page";
 import { structureQuery, tasksQuery } from "@/features/data/queries";
 import { buildWorkspace } from "@/features/data/workspace";
 import { createWriter } from "@/features/data/writer";
+import { DocsPage } from "@/features/docs/docs-page";
+import { GraphPage } from "@/features/graph/graph-page";
 import { ProjectPage } from "@/features/project/project-page";
 import { ProjectsPage } from "@/features/places/projects-page";
 import { SettingsPage } from "@/features/settings/settings-page";
@@ -18,6 +20,7 @@ import { TabStrip } from "@/features/tabs/tab-strip";
 import { activeTarget, openTab, tabKey } from "@/features/tabs/tabs";
 import { labelOf } from "@/features/tabs/targets";
 import { useFavourites, useTabs } from "@/features/tabs/use-tabs";
+import { TagPage } from "@/features/tag/tag-page";
 import { TaskPage } from "@/features/task/task-page";
 import { TodayPage } from "@/features/today/today-page";
 import { TrashPage } from "@/features/trash/trash-page";
@@ -132,7 +135,7 @@ function Window({ saveFailed, ...data }: WindowProps) {
             </p>
           )}
           <div
-            key={tabKey(target)}
+            key={target.kind === "doc" ? "docs" : tabKey(target)}
             role="tabpanel"
             aria-label={labelOf(target, shell.workspace)}
             className="flex min-h-0 flex-1 gap-2 pr-2 pb-2"
@@ -159,6 +162,14 @@ function View({ target }: { target: TabTarget }) {
       return <ProjectPage scope={target} />;
     case "task":
       return <TaskPage id={target.id} />;
+    case "docs":
+      return <DocsPage />;
+    case "doc":
+      return <DocsPage id={target.id} />;
+    case "graph":
+      return <GraphPage />;
+    case "tag":
+      return <TagPage key={target.id} id={target.id} />;
     case "trash":
       return <TrashPage />;
     case "settings":

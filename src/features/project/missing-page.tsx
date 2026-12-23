@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import { Page } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
+import type { ItemTarget } from "@/features/tabs/targets";
 
 /** A tab can outlive what it shows. */
-export function MissingPage({ kind }: { kind: "space" | "folder" | "list" | "task" }) {
+export function MissingPage({ kind }: { kind: ItemTarget["kind"] }) {
   const { open } = useShell();
   return (
     <Page title={`Missing ${kind}`}>

@@ -4,6 +4,7 @@ mod bindings;
 mod commands;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod model;
 pub mod paths;
 pub mod service;
@@ -41,6 +42,12 @@ pub fn run() {
             commands::load_task_detail,
             commands::load_changes,
             commands::load_trash,
+            commands::load_doc,
+            commands::load_doc_versions,
+            commands::load_backlinks,
+            commands::load_links,
+            commands::search,
+            commands::export_files,
             commands::write,
             commands::undo,
             commands::redo,

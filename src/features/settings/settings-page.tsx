@@ -1,5 +1,7 @@
-import { HardDrive } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { FolderOutput, HardDrive } from "lucide-react";
 import type { ReactNode } from "react";
+import { api } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { BackupList } from "@/features/backups/backup-list";
@@ -28,6 +30,7 @@ export function SettingsPage() {
           <TagList />
         </Section>
         <Backups />
+        <Export />
       </div>
     </Page>
   );
@@ -66,6 +69,35 @@ function Backups() {
     </Section>
   );
 }
+
+/** My data in files that other programs read. */
+function Export() {
+  const run = useMutation({ mutationFn: () => api.files.export() });
+  const { data, error } = run;
+  return (
+    <Section title="Export">
+      <p className="max-w-150 text-muted-foreground">
+        Every doc and task becomes a Markdown file, with links that work in Obsidian. All of the data is also written to one JSON
+        file.
+      </p>
+      {error && (
+        <p role="alert" className="rounded-lg border px-4 py-2.5 wrap-anywhere text-destructive">
+          {error.message}
+        </p>
+      )}
+      <Line label="Files">
+        <span role="status" className="min-w-0 flex-1 wrap-anywhere">
+          {data ? `${count(data.docs, "doc")} and ${count(data.tasks, "task")} are in ${data.folder}` : "Nothing exported since you opened the app"}
+        </span>
+        <Button disabled={run.isPending} onClick={() => run.mutate()}>
+          <FolderOutput /> Export
+        </Button>
+      </Line>
+    </Section>
+  );
+}
+
+const count = (many: number, word: string) => `${many.toLocaleString()} ${word}${many === 1 ? "" : "s"}`;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

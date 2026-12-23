@@ -1,4 +1,4 @@
-import type { Field, Folder, ItemRef, List, Space, Status, Structure, Tag, Task } from "@/api";
+import type { Doc, Field, Folder, ItemRef, List, Space, Status, Structure, Tag, Task } from "@/api";
 import { bySortKey } from "@/api/predict";
 import { activeSteps } from "@/features/tasks/status-mark";
 
@@ -17,6 +17,9 @@ export interface Workspace {
   status: ReadonlyMap<string, Status>;
   tag: ReadonlyMap<string, Tag>;
   field: ReadonlyMap<string, Field>;
+  doc: ReadonlyMap<string, Doc>;
+  /** Docs in order, by the id of the doc around them. The outer ones are under "". */
+  docsIn: ReadonlyMap<string, Doc[]>;
   /** Subtasks in order, by the id of their task. */
   subtasks: ReadonlyMap<string, Task[]>;
   /** The statuses a list uses, in order. */
@@ -31,6 +34,11 @@ export function buildWorkspace(structure: Structure, loaded: Task[]): Workspace 
   const subtasks = new Map<string, Task[]>();
   for (const task of tasks) {
     if (task.parentId) subtasks.set(task.parentId, [...(subtasks.get(task.parentId) ?? []), task]);
+  }
+
+  const docsIn = new Map<string, Doc[]>();
+  for (const doc of structure.docs.toSorted(bySortKey)) {
+    docsIn.set(doc.parentId ?? "", [...(docsIn.get(doc.parentId ?? "") ?? []), doc]);
   }
 
   const list = byId(structure.lists);
@@ -49,6 +57,8 @@ export function buildWorkspace(structure: Structure, loaded: Task[]): Workspace 
     status: byId(structure.statuses),
     tag: byId(structure.tags),
     field: byId(structure.fields),
+    doc: byId(structure.docs),
+    docsIn,
     subtasks,
     statusesOf: (listId) => statuses.get(listId) ?? statuses.get(list.get(listId)?.spaceId ?? "") ?? [],
     step: activeSteps(structure.statuses),
@@ -83,6 +93,12 @@ export function progressOf(workspace: Workspace, task: Task): { done: number; to
     done: task.checklistDone + children.filter((child) => isClosed(workspace, child)).length,
     total: task.checklistTotal + children.length,
   };
+}
+
+/** The docs around a doc, outermost first. */
+export function docsAround(workspace: Pick<Workspace, "doc">, id: string): Doc[] {
+  const parent = workspace.doc.get(workspace.doc.get(id)?.parentId ?? "");
+  return parent ? [...docsAround(workspace, parent.id), parent] : [];
 }
 
 /** The places around an item, outermost first: space, folder, list. */

@@ -17,6 +17,7 @@ pub enum ItemKind {
     FieldOption,
     Resource,
     View,
+    Doc,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -175,6 +176,7 @@ pub struct Structure {
     pub fields: Vec<Field>,
     pub resources: Vec<Resource>,
     pub views: Vec<super::SavedView>,
+    pub docs: Vec<super::Doc>,
 }
 
 /// One task as every list, board and search shows it.

@@ -62,7 +62,7 @@ fn take_back(conn: &mut Connection, mode: Mode, which: &str) -> Result<Option<Re
             back(change, step)?;
         }
         let column = match kind {
-            ItemKind::Task => "title",
+            ItemKind::Task | ItemKind::Doc => "title",
             ItemKind::ChecklistItem => "text",
             _ => "name",
         };
@@ -96,7 +96,7 @@ fn rank(step: &Step) -> u8 {
         (_, LogAction::Purge) => 0,
         (ItemKind::Status, LogAction::Delete | LogAction::Restore) => 1,
         (ItemKind::Space | ItemKind::Folder | ItemKind::List | ItemKind::Field, _) => 2,
-        (ItemKind::Task, _) => 3,
+        (ItemKind::Task | ItemKind::Doc, _) => 3,
         (ItemKind::Tag | ItemKind::Status, _) => 5,
         _ => 4,
     }

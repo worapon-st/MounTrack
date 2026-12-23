@@ -1,48 +1,36 @@
-import { useId } from "react";
-import { TextArea } from "@/components/ui/text-area";
+import { useState } from "react";
+import { MarkdownEditor } from "@/features/editor/markdown-editor";
 import { useChangeDetail } from "./use-changes";
-import { useDraft } from "./use-draft";
 
 /** Descriptions that could not be saved, by task, until they can. */
 const unsaved = new Map<string, string>();
 
-/** Markdown as plain text. It saves itself after a second without typing, and on leaving. */
+/** What the task is about. It saves itself after a second without typing, and on leaving. */
 export function Description({ taskId, value }: { taskId: string; value: string }) {
   const change = useChangeDetail(taskId);
-  const id = useId();
-  const draft = useDraft({
-    value,
-    idle: 1000,
-    unsaved: unsaved.get(taskId),
-    onSave: async (description) => {
-      const reason = await change(
-        { kind: "editTasks", ids: [taskId], edits: [{ set: "description", to: description }] },
-        (detail) => ({ ...detail, description }),
-      );
-      if (reason === undefined) unsaved.delete(taskId);
-      else unsaved.set(taskId, description);
-      return reason;
-    },
-  });
+  const [refused, setRefused] = useState(unsaved.has(taskId) ? "This text is not saved yet." : undefined);
+  async function save(description: string) {
+    const reason = await change(
+      { kind: "editTasks", ids: [taskId], edits: [{ set: "description", to: description }] },
+      (detail) => ({ ...detail, description }),
+    );
+    if (reason === undefined) unsaved.delete(taskId);
+    else unsaved.set(taskId, description);
+    setRefused(reason);
+    return reason;
+  }
   return (
     <div>
-      <TextArea
+      <MarkdownEditor
         label="Description"
-        placeholder="Add a description"
-        value={draft.text}
-        aria-invalid={draft.refused ? true : undefined}
-        aria-describedby={draft.refused ? id : undefined}
-        onChange={(event) => draft.change(event.target.value)}
-        onBlur={() => void draft.save()}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
-          event.preventDefault();
-          event.currentTarget.blur();
-        }}
+        placeholder="Add a description, or type [[ to link to a doc"
+        value={unsaved.get(taskId) ?? value}
+        idle={1000}
+        onSave={save}
       />
-      {draft.refused && (
-        <p id={id} role="alert" className="pt-1.5 text-meta text-destructive">
-          {draft.refused} Your text is still here. It is saved when you change it or leave the field.
+      {refused && (
+        <p role="alert" className="pt-1.5 text-meta text-destructive">
+          {refused} Your text is still here. It is saved when you change it or leave the field.
         </p>
       )}
     </div>

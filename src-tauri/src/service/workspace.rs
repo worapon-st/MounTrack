@@ -50,7 +50,7 @@ pub fn save_favourites(conn: &mut Connection, favourites: &[TabTarget]) -> Resul
     tx.execute("DELETE FROM favourite", [])?;
     for (position, target) in (0_u32..).zip(favourites) {
         let (kind, Some(id)) = target_to(target) else {
-            return Err(AppError::invalid("Only spaces, folders, lists and tasks can be favourites."));
+            return Err(AppError::invalid("Only an item can be a favourite."));
         };
         tx.execute(
             "INSERT INTO favourite (position, kind, target_id) VALUES (?1, ?2, ?3)",
@@ -99,6 +99,8 @@ fn target_to(target: &TabTarget) -> (&'static str, Option<&str>) {
         TabTarget::Folder { id } => ("folder", Some(id)),
         TabTarget::List { id } => ("list", Some(id)),
         TabTarget::Task { id } => ("task", Some(id)),
+        TabTarget::Doc { id } => ("doc", Some(id)),
+        TabTarget::Tag { id } => ("tag", Some(id)),
     }
 }
 
@@ -116,6 +118,8 @@ fn target_from(kind: &str, id: Option<String>) -> Option<TabTarget> {
         ("folder", Some(id)) => TabTarget::Folder { id },
         ("list", Some(id)) => TabTarget::List { id },
         ("task", Some(id)) => TabTarget::Task { id },
+        ("doc", Some(id)) => TabTarget::Doc { id },
+        ("tag", Some(id)) => TabTarget::Tag { id },
         _ => return None,
     })
 }

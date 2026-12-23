@@ -94,7 +94,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
         })
     };
     let anything = |dice: &mut Dice| -> Option<ItemRef> {
-        Some(match dice.roll(16) {
+        Some(match dice.roll(18) {
             0 => item(ItemKind::Space, &dice.pick(&structure.spaces)?.id),
             1 => item(ItemKind::Folder, &dice.pick(&structure.folders)?.id),
             2 | 3 => item(ItemKind::List, &dice.pick(&structure.lists)?.id),
@@ -104,10 +104,11 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             7 => item(ItemKind::Resource, &dice.pick(&structure.resources)?.id),
             8 => item(ItemKind::Status, &dice.pick(&structure.statuses)?.id),
             9 => item(ItemKind::ChecklistItem, &dice.pick(&steps(app))?.clone()),
+            10 | 11 => item(ItemKind::Doc, &dice.pick(&structure.docs)?.id),
             _ => item(ItemKind::Task, &dice.pick(&tasks)?.id),
         })
     };
-    Some(match dice.roll(40) {
+    Some(match dice.roll(46) {
         0 => Action::CreateSpace { name: format!("Space {n}") },
         1 => Action::CreateFolder {
             space_id: dice.pick(&structure.spaces)?.id.clone(),
@@ -187,6 +188,22 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             let trash = workbench_lib::service::trash(&app.conn).unwrap();
             Action::Restore { items: vec![dice.pick(&trash)?.item.clone()] }
         }
+        40 | 41 => Action::CreateDoc {
+            parent_id: dice.pick(&structure.docs).filter(|_| n.is_multiple_of(2)).map(|d| d.id.clone()),
+            title: format!("Doc {n}"),
+            body: format!("Text {n}, see [[task:{}|a task]]", dice.pick(&tasks)?.id),
+        },
+        42..=45 => {
+            let docs: Vec<String> = structure.docs.iter().map(|d| d.id.clone()).collect();
+            let edit = match dice.roll(6) {
+                0 => DocEdit::Title(format!("Title {n}")),
+                1 => DocEdit::Parent(dice.maybe(&docs)),
+                2 => DocEdit::AddTag(format!("Tag{}", n % 8)),
+                3 => DocEdit::RemoveTag(dice.pick(&structure.tags)?.id.clone()),
+                _ => DocEdit::Body(format!("Text {n}")),
+            };
+            Action::EditDoc { id: dice.pick(&docs)?.clone(), edits: vec![edit] }
+        }
         25..=29 => {
             let parent = dice.pick(&tasks).filter(|_| n.is_multiple_of(4));
             let edits = (0..dice.roll(4)).filter_map(|_| task_edit(dice, &tasks, &structure)).collect();
@@ -229,6 +246,9 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("custom_field", "id"),
         ("field_option", "id"),
         ("resource", "id"),
+        ("doc", "id"),
+        ("link", "source_id || target_id"),
+        ("search", "(SELECT kind || id FROM search_item WHERE number = search.rowid)"),
         ("item_tag", "item_id || tag_id"),
         ("field_value", "task_id || field_id"),
         ("field_choice", "task_id || option_id"),
@@ -280,7 +300,15 @@ fn hundreds_of_random_changes_are_undone_to_the_start_and_redone_to_the_end() {
                 assert_eq!(app.count("activity"), entries);
                 refused += 1;
             }
-            Ok(_) if app.count("activity") == entries => {}
+            // Writing that goes on is the same step, now with other text.
+            Ok(delta) if app.count("activity") <= entries => {
+                screen.show(delta, &app, &action);
+                states.truncate(states.len() + app.count("activity") as usize - entries as usize);
+                done = states.len();
+                if let Some(last) = states.last_mut() {
+                    *last = dump(&app);
+                }
+            }
             Ok(delta) => {
                 screen.show(delta, &app, &action);
                 every_task_has_a_status_of_its_list(&app, &action);
@@ -345,7 +373,9 @@ fn same(now: &BTreeMap<String, String>, then: &BTreeMap<String, String>, when: &
     }
     for (key, row) in now {
         let known = then.contains_key(key);
-        let link = ["item_tag", "field_value", "field_choice"].iter().any(|table| key.starts_with(table));
+        let link = ["item_tag", "field_value", "field_choice", "link", "search"]
+            .iter()
+            .any(|table| key.starts_with(table));
         assert!(
             known || link || row.contains("trashed: true"),
             "{key} should be in Trash after {when}: {row}"

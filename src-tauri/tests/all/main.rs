@@ -4,6 +4,7 @@
 
 mod backup;
 mod common;
+mod docs;
 mod fields;
 mod places;
 mod random;

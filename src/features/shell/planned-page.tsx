@@ -3,8 +3,6 @@ import { pages } from "@/features/tabs/targets";
 import { Page } from "./page";
 
 const plans = {
-  docs: ["No docs yet", "Docs hold longer writing, with links to your tasks. They are built after tasks."],
-  graph: ["Nothing to connect yet", "The graph draws the links between your tasks and docs. It is built with docs."],
   chat: ["No notes yet", "Chat is for quick thoughts that can turn into tasks. It is built after docs."],
 } as const;
 

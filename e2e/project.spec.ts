@@ -45,7 +45,8 @@ test("a plain list becomes a project", async ({ page }) => {
 
 test("a link is added without https and can be removed", async ({ page }) => {
   await openOverview(page, "Reading list");
-  await page.getByRole("button", { name: "Add a link" }).click();
+  await page.getByRole("button", { name: "Add a doc or a link" }).click();
+  await page.getByRole("menuitem", { name: "Web link" }).click();
   await page.keyboard.type("example.com/books");
   await page.keyboard.press("Enter");
   const link = group(page, "Resources").getByRole("button", { name: "Open: example.com/books" });
@@ -53,6 +54,28 @@ test("a link is added without https and can be removed", async ({ page }) => {
   await page.getByRole("button", { name: "More for example.com/books" }).click();
   await page.getByRole("menuitem", { name: "Move to Trash" }).click();
   await expect(link).toBeHidden();
+});
+
+test("a doc belongs to a project under the name it has now", async ({ page }) => {
+  await openOverview(page, "Reading list");
+  const resources = group(page, "Resources");
+  await resources.getByRole("button", { name: "Add a doc or a link" }).click();
+  await page.getByRole("menuitem", { name: "Doc", exact: true }).click();
+  await page.keyboard.type("journal");
+  await page.keyboard.press("Enter");
+  await resources.getByRole("button", { name: "Open doc: Journal" }).click();
+  const title = page.getByRole("main").getByRole("textbox", { name: "Title" });
+  await expect(title).toHaveValue("Journal");
+  await title.fill("Reading diary");
+  await title.press("Enter");
+  await page.getByRole("tab", { name: "Reading list" }).click();
+  await expect(resources.getByRole("button", { name: "Open doc: Reading diary" })).toBeVisible();
+
+  await resources.getByRole("button", { name: "Add a resource" }).click();
+  await page.getByRole("menuitem", { name: "Doc", exact: true }).click();
+  await page.keyboard.type("Books to lend");
+  await page.keyboard.press("Enter");
+  await expect(resources.getByRole("button", { name: "Open doc: Books to lend" })).toBeVisible();
 });
 
 test("a space shows its folders and lists, and the empty one asks for a list", async ({ page }) => {

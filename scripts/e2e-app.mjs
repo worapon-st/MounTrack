@@ -2,8 +2,8 @@
 // use a fake, so this is the only one that proves data survives a restart.
 // Everything it writes goes to a temporary folder.
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
 import { expect } from "@playwright/test";
 import { realApp } from "./real-app.mjs";
 
@@ -11,8 +11,10 @@ const run = (command, cwd) => {
   const { status } = spawnSync(command, { cwd, shell: true, stdio: "inherit" });
   if (status !== 0) process.exit(1);
 };
-run("npx vite build --logLevel warn");
-run("cargo build --quiet --features tauri/custom-protocol", "src-tauri");
+if (!process.argv.includes("--no-build")) {
+  run("npx vite build --logLevel warn");
+  run("cargo build --quiet --features tauri/custom-protocol", "src-tauri");
+}
 
 const { folder: scratch, launch, cleanUp } = await realApp("debug");
 
@@ -135,15 +137,15 @@ async function theOrderICreatedSurvivesARestart() {
   await description.fill("ขุดดินก่อนฝนตก");
   await page.getByRole("complementary", { name: "Dig" }).getByRole("button", { name: /^Status/ }).focus();
   await keyboard.press("Control+KeyZ");
-  await expect(description).toHaveValue("");
+  await expect(description).toHaveText("");
   await keyboard.press("Control+Shift+KeyZ");
-  await expect(description).toHaveValue("ขุดดินก่อนฝนตก");
+  await expect(description).toHaveText("ขุดดินก่อนฝนตก");
   await first.close();
 
   const second = await launch("order");
   await expect.poll(() => columns(second.page)).toEqual(wanted);
   await second.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
-  await expect(second.page.getByRole("textbox", { name: "Description" })).toHaveValue("ขุดดินก่อนฝนตก");
+  await expect(second.page.getByRole("textbox", { name: "Description" })).toHaveText("ขุดดินก่อนฝนตก");
   await second.page.screenshot({ path: "shots/real-app-board.png" });
   await second.page.getByRole("textbox", { name: "Description" }).click();
   await second.page.keyboard.press("Control+End");
@@ -152,9 +154,71 @@ async function theOrderICreatedSurvivesARestart() {
 
   const third = await launch("order");
   await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
-  await expect(third.page.getByRole("textbox", { name: "Description" })).toHaveValue("ขุดดินก่อนฝนตก and then rest");
+  await expect(third.page.getByRole("textbox", { name: "Description" })).toHaveText("ขุดดินก่อนฝนตก and then rest");
   await third.close();
   return "cards were where I put them, and text typed just before closing was saved";
+}
+
+/** A doc links to a task. The task is renamed and the app restarted. Then everything is exported. */
+async function aLinkSurvivesARenameAndARestart() {
+  const first = await launch("docs");
+  const { page } = first;
+  const { keyboard } = page;
+  const text = (on) => on.getByRole("textbox", { name: "Text", exact: true });
+  await page.getByRole("button", { name: "Create your first space" }).last().click();
+  await keyboard.type("Home");
+  await keyboard.press("Enter");
+  await page.getByRole("main").getByRole("button", { name: "Create list" }).click();
+  await keyboard.type("Garden");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Garden");
+  await keyboard.press("c");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await keyboard.type("Dig");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeHidden();
+
+  await page.getByRole("navigation").getByRole("button", { name: "Docs", exact: true }).click();
+  await page.getByRole("button", { name: "Create doc", exact: true }).first().click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toBeFocused();
+  await keyboard.type("Plan");
+  await keyboard.press("Enter");
+  await text(page).click();
+  await keyboard.type("ก่อนฝนตกทุกครั้งควรสำรองข้อมูลและกู้คืนเสมอ [[dig");
+  await expect(page.getByRole("option", { name: "Dig Garden" })).toBeVisible();
+  await keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await text(page).getByRole("button", { name: "Dig" }).click();
+  const title = page.getByRole("main").getByRole("textbox", { name: "Title" });
+  await expect(title).toHaveValue("Dig");
+  await title.fill("Dig: the pond");
+  await title.press("Enter");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Dig: the pond");
+  await first.close();
+
+  const second = await launch("docs");
+  const again = second.page;
+  await expect(again.getByRole("tab", { selected: true })).toHaveText("Dig: the pond");
+  const backlink = again.getByRole("main").getByRole("button", { name: /^Plan .*Dig: the pond/ });
+  await expect(backlink).toBeVisible();
+  await again.keyboard.press("Control+KeyK");
+  await again.keyboard.type("กู้คืน");
+  await again.getByRole("option", { name: /Plan.*สำรองข้อมูลและกู้คืนเสมอ/ }).click();
+  await expect(text(again).getByRole("button", { name: "Dig: the pond" })).toBeVisible();
+  await again.screenshot({ path: "shots/real-app-doc.png" });
+
+  // The window asks Windows for a folder, which a test cannot answer. So this asks Rust directly.
+  const into = join(scratch, "exported");
+  await mkdir(into);
+  const { folder } = await again.evaluate((path) => window.__TAURI_INTERNALS__.invoke("export_files", { folder: path }), into);
+  const files = (await readdir(folder, { recursive: true })).filter((file) => file.endsWith(".md"));
+  const names = files.map((file) => basename(file, ".md"));
+  const links = [];
+  for (const file of files) links.push(...(await readFile(join(folder, file), "utf8")).matchAll(/\[\[([^\]|\\]+)/g));
+  expect(links.length).toBeGreaterThan(0);
+  for (const [, name] of links) expect(names.filter((other) => other === name), `files for [[${name}]]`).toHaveLength(1);
+  await second.close();
+  return `the link shows the new name, Thai was found, and exported links lead to one file each (${links.length})`;
 }
 
 let failed = false;
@@ -162,6 +226,7 @@ await Promise.all(
   [
     dataSurvivesARestart,
     theOrderICreatedSurvivesARestart,
+    aLinkSurvivesARenameAndARestart,
     aDamagedDatabaseIsExplainedKeptAndRecovered,
     aLostDatabaseComesBackFromABackup,
   ].map(async (scenario) => {

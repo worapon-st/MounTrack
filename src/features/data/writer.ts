@@ -39,6 +39,7 @@ export function createWriter(client: QueryClient) {
         void client.invalidateQueries({ queryKey: structureQuery.queryKey });
         void client.invalidateQueries({ queryKey: tasksQuery.queryKey });
         void client.invalidateQueries({ queryKey: ["task"] });
+        void client.invalidateQueries({ queryKey: ["doc"] });
       }
     }
   }
@@ -99,6 +100,12 @@ function show(client: QueryClient, delta: Delta) {
   }
   if (delta.reload) void client.invalidateQueries({ queryKey: tasksQuery.queryKey });
   for (const task of delta.tasks) void client.invalidateQueries({ queryKey: ["task", task.id] });
+  for (const id of delta.docs) {
+    void client.invalidateQueries({ queryKey: ["doc", id] });
+    void client.invalidateQueries({ queryKey: ["versions", id] });
+  }
+  // A link can be in any text, and its line shows the names of others.
+  for (const queryKey of [["backlinks"], ["links"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });
   void client.invalidateQueries({ queryKey: ["changes"] });
 }
@@ -123,6 +130,7 @@ export const kindNames: Record<ItemKind, [one: string, many: string]> = {
   fieldOption: ["option", "options"],
   resource: ["link", "links"],
   view: ["view", "views"],
+  doc: ["doc", "docs"],
 };
 
 /** Undid changing “Write the spec”, or Undid deleting 12 tasks. */

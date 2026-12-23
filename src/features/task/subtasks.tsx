@@ -9,6 +9,7 @@ import { useShell } from "@/features/shell/shell-context";
 import { PropertyValue } from "@/features/tasks/property-value";
 import { StatusMark } from "@/features/tasks/status-mark";
 import { taskMenu } from "@/features/tasks/task-menu";
+import { tick } from "@/features/tasks/tick";
 import { cn } from "@/lib/cn";
 import { useToday } from "@/lib/use-today";
 import { AddLine } from "./add-line";
@@ -42,25 +43,18 @@ export function Subtasks({ task, autoFocus }: { task: Task; autoFocus: boolean }
 
 function SubtaskRow({ subtask, moves }: { subtask: Task; moves: MenuItem[] }) {
   const shell = useShell();
-  const { workspace, run, open } = shell;
+  const { workspace, open } = shell;
   const today = useToday();
   const status = workspace.status.get(subtask.statusId);
   const closed = isClosed(workspace, subtask);
   const openTab = () => open({ kind: "task", id: subtask.id });
-
-  function tick(done: boolean) {
-    // A list can do without a status for what is not started.
-    const canStart = workspace.statusesOf(subtask.listId).some((other) => other.category === "notStarted");
-    const to = done ? "done" : canStart ? "notStarted" : "active";
-    run({ kind: "editTasks", ids: [subtask.id], edits: [{ set: "category", to }] });
-  }
 
   return (
     <>
       {status?.category === "cancelled" ? (
         <StatusMark status={status} step={undefined} className="size-4.5" />
       ) : (
-        <Checkbox hideLabel label={`Done: ${subtask.title}`} checked={closed} onCheckedChange={tick} />
+        <Checkbox hideLabel label={`Done: ${subtask.title}`} checked={closed} onCheckedChange={(done) => tick(shell, subtask, done)} />
       )}
       <button
         type="button"

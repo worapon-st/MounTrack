@@ -1,4 +1,4 @@
-import type { Action, ItemKind, ProjectEdit, Status, Structure, Task, TaskEdit } from "./types.gen";
+import type { Action, DocEdit, ItemKind, ProjectEdit, Status, Structure, Task, TaskEdit } from "./types.gen";
 
 export interface Data {
   structure: Structure;
@@ -30,6 +30,12 @@ export function predict(data: Data, action: Action): Data {
       const sortKey = keyAfter(structure[key], action.after);
       return { tasks, structure: change(structure, action.item.kind, action.item.id, { sortKey }) };
     }
+    case "editDoc": {
+      const docs = structure.docs.map((doc) =>
+        doc.id === action.id ? action.edits.reduce((now, edit) => editDoc(structure, now, edit), doc) : doc,
+      );
+      return { tasks, structure: { ...structure, docs } };
+    }
     case "saveView": {
       const { id, scope, layout, config } = action;
       const same = structure.views.find((view) =>
@@ -45,6 +51,7 @@ export function predict(data: Data, action: Action): Data {
       const keep = <T extends { id: string }>(items: T[]) => items.filter((item) => !gone.has(item.id));
       const lists = keep(structure.lists).filter((list) => !gone.has(list.spaceId) && !gone.has(list.folderId ?? ""));
       const live = new Set(lists.map((list) => list.id));
+      const docs = without(structure.docs, gone);
       return {
         structure: {
           ...structure,
@@ -55,6 +62,7 @@ export function predict(data: Data, action: Action): Data {
           fields: keep(structure.fields).map((field) => ({ ...field, options: keep(field.options) })),
           resources: keep(structure.resources),
           views: keep(structure.views),
+          docs,
         },
         tasks: keep(tasks).filter((task) => live.has(task.listId) && !gone.has(task.parentId ?? "")),
       };
@@ -64,7 +72,14 @@ export function predict(data: Data, action: Action): Data {
   }
 }
 
-type Sorted = "spaces" | "folders" | "lists" | "statuses" | "fields" | "resources" | "views";
+/** A doc goes with the doc around it. */
+function without(docs: Structure["docs"], gone: ReadonlySet<string>): Structure["docs"] {
+  const around = new Map(docs.map((doc) => [doc.id, doc.parentId]));
+  const isGone = (id: string | null | undefined): boolean => id != null && (gone.has(id) || isGone(around.get(id)));
+  return docs.filter((doc) => !isGone(doc.id));
+}
+
+type Sorted = "spaces" | "folders" | "lists" | "statuses" | "fields" | "resources" | "views" | "docs";
 
 function collection(kind: ItemKind): Sorted | undefined {
   const names: Partial<Record<ItemKind, Sorted>> = {
@@ -75,6 +90,7 @@ function collection(kind: ItemKind): Sorted | undefined {
     field: "fields",
     resource: "resources",
     view: "views",
+    doc: "docs",
   };
   return names[kind];
 }
@@ -185,6 +201,21 @@ function editTask(
     }
     default:
       return task;
+  }
+}
+
+function editDoc(structure: Structure, doc: Structure["docs"][number], edit: DocEdit) {
+  switch (edit.set) {
+    case "title":
+      return { ...doc, title: edit.to };
+    case "parent":
+      return { ...doc, parentId: edit.to };
+    case "addTag":
+      return { ...doc, tags: addTag(structure, doc.tags, edit.to) };
+    case "removeTag":
+      return { ...doc, tags: doc.tags.filter((id) => id !== edit.to) };
+    default:
+      return doc;
   }
 }
 

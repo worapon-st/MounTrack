@@ -13,13 +13,17 @@
 
 MounTrack is a desktop app for Windows. There are no accounts, no server, no sync and no telemetry. The window still shows the working name, Workbench.
 
-> **Status:** early development. Tasks and boards work. Docs, Graph and Chat are in the sidebar but not built yet, and there is no installer to download.
+> **Status:** early development. Tasks, boards, docs, links and search work. Chat is in the sidebar but not built yet, and there is no installer to download.
 
 ## What it does today
 
 - **Organise:** spaces, folders, lists, tasks and subtasks, with your own statuses, tags and custom fields.
 - **Two views of the same work:** a board with drag and drop, and a grouped list you can edit in place. Each has filters, sorting, grouping and saved views.
 - **Tasks:** priority, start and due dates, estimate, description, subtasks and a checklist, beside the view or in a tab of their own.
+- **Docs:** a tree of pages with headings, lists, to-dos, tables and code, stored as Markdown. They save themselves, and older versions can be brought back.
+- **Links:** type `[[` to link to a task or a doc. A link shows the name the item has now, and every item shows what links to it. The graph draws all of it.
+- **Search:** finds words in titles and texts, also in languages without spaces, such as Thai.
+- **Export:** every doc and task as a Markdown file with links in Obsidian's form, plus all data as JSON.
 - **Today:** what is due or overdue, in one place.
 - **Keyboard first:** a whole project can be run without the mouse.
 - **Hard to lose work:** undo and redo for every change, a Trash, and automatic backups you can restore inside the app.
@@ -35,7 +39,15 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 
 ![The overview of a project with its properties, links, next task and description](docs/screenshots/overview.png)
 
-**Find: every task, place and action**
+**A doc, with what links to it**
+
+![A doc with a linked task, a list and a block of code, and on the right the items that link to it](docs/screenshots/doc.png)
+
+**The graph**
+
+![Docs as dots, tasks as rings and tags as squares, with the links of one doc highlighted](docs/screenshots/graph.png)
+
+**Find: every task, doc, place and action**
 
 ![The Find window with matching actions and tasks for the letters "do"](docs/screenshots/find.png)
 
@@ -47,7 +59,7 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 
 | Key | What it does |
 |---|---|
-| `Ctrl` `K` | Find a task, a place or an action |
+| `Ctrl` `K` | Find a task, a doc, a place, an action or words in a text |
 | `C` | New task |
 | `J` / `K` or arrows | Next or previous task |
 | `Enter` | Open beside the view (`Ctrl` `Enter` for a tab) |
@@ -57,6 +69,7 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 | `Ctrl` arrows | Move the task: up, down, or to the next column |
 | `1` `2` `3` | Overview, Board, List |
 | `F` | Filter |
+| `[[` and `/` in a text | Link to a task or a doc, or add a heading, a list or a table |
 | `Ctrl` `Z` | Undo the last change (`Ctrl` `Shift` `Z` to redo) |
 | `?` | Show every shortcut |
 
@@ -88,8 +101,9 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 | | Measured | Limit |
 |---|---|---|
 | Start until usable | 1.5 s | 2 s |
-| Open any view | 15 to 66 ms | 300 ms |
-| Edit, undo or drop a card | 47 to 87 ms | 100 ms |
+| Open any view | 15 to 76 ms | 300 ms |
+| Edit, undo or drop a card | 39 to 80 ms | 100 ms |
+| Search every text | 13 to 47 ms | |
 
 ## Develop
 
@@ -97,7 +111,7 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 |---|---|
 | `npm run check` | Types, lint, unit tests, Rust format, Clippy and Rust tests |
 | `npm run e2e` | Browser tests of the interface, with a picture of every screen (uses Microsoft Edge) |
-| `npm run e2e:app` | Builds the real app and proves that data survives a restart |
+| `npm run e2e:app` | Builds the real app and proves that data and links survive a restart |
 | `npm run seed` | Makes a separate test database with 10,000 tasks |
 | `npm run measure` | Times the release build with that data |
 
@@ -107,7 +121,6 @@ It is built with Tauri 2, Rust and SQLite, and React, TypeScript and Tailwind CS
 
 ## What comes next
 
-1. Docs, links between everything, and search
-2. Calendar, Gantt and time tracking
-3. Notes to self and a timeline on every task
-4. An AI assistant whose changes wait for your approval
+1. Calendar, Gantt and time tracking
+2. Notes to self and a timeline on every task
+3. An AI assistant whose changes wait for your approval

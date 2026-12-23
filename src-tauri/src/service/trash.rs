@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use super::change::{Change, Row, from_word, gone, row, table, word};
-use super::{read, tags};
+use super::{read, search, tags};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, LogAction, TrashItem};
 
@@ -61,6 +61,7 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
     };
     let found = match kind {
         ItemKind::Space | ItemKind::Tag => vec![],
+        ItemKind::Doc => vec![at(ItemKind::Doc, "parent_id")],
         ItemKind::Folder => vec![at(ItemKind::Space, "space_id")],
         ItemKind::List => vec![at(ItemKind::Space, "space_id"), at(ItemKind::Folder, "folder_id")],
         ItemKind::Status | ItemKind::Field => {
@@ -77,7 +78,8 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
 
 /// Removes everything in Trash for good, with its history. Undo stops here.
 pub(super) fn empty(change: &Change) -> Result<()> {
-    const KINDS: [ItemKind; 11] = [
+    const KINDS: [ItemKind; 12] = [
+        ItemKind::Doc,
         ItemKind::ChecklistItem,
         ItemKind::Task,
         ItemKind::FieldOption,
@@ -107,7 +109,9 @@ pub(super) fn empty(change: &Change) -> Result<()> {
         ("resource", "item_kind", "item_id"),
         ("saved_view", "scope_kind", "scope_id"),
     ] {
-        for (word, table) in [("space", "space"), ("folder", "folder"), ("list", "list"), ("task", "task")] {
+        for (word, table) in
+            [("space", "space"), ("folder", "folder"), ("list", "list"), ("task", "task"), ("doc", "doc")]
+        {
             change.tx.execute(
                 &format!(
                     "DELETE FROM {rows} WHERE {kind} = '{word}' AND {id} NOT IN (SELECT id FROM {table})"
@@ -116,6 +120,7 @@ pub(super) fn empty(change: &Change) -> Result<()> {
             )?;
         }
     }
+    search::forget_removed(change.tx)?;
     for kind in KINDS {
         change.tx.execute(
             &format!(
@@ -148,6 +153,7 @@ pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
         ),
         (ItemKind::ChecklistItem, "text", "(SELECT title FROM task WHERE id = item.task_id)".into()),
         (ItemKind::Tag, "name", "''".into()),
+        (ItemKind::Doc, "title", "(SELECT title FROM doc WHERE id = item.parent_id)".into()),
         (ItemKind::Field, "name", format!("coalesce({LIST}, {SPACE})")),
         (ItemKind::FieldOption, "name", "(SELECT name FROM custom_field WHERE id = item.field_id)".into()),
         (

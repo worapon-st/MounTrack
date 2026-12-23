@@ -21,6 +21,8 @@ pub enum TabTarget {
     Folder { id: String },
     List { id: String },
     Task { id: String },
+    Doc { id: String },
+    Tag { id: String },
 }
 
 /// `active` is a position in `tabs`. Both are empty and zero before the first save.

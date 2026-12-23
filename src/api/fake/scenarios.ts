@@ -35,14 +35,14 @@ function demo(world: World) {
   const effort = make.field(personal, "Effort", "select", ["Small", "Medium", "Large"]);
   make.field(personal, "Source", "url");
 
-  make.task(list, "Design the command palette", 0, {
+  const palette = make.task(list, "Design the command palette", 0, {
     priority: "high",
     dueDate: day(3),
     tags: [ux],
     fields: { [effort.id]: [effort.options[1]?.id ?? ""] },
   });
-  make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", dueDate: day(6), tags: [docs] });
-  make.task(list, "Export docs to Markdown", 0, { priority: "low", dueDate: day(9) });
+  const guide = make.task(list, "เขียนคู่มือการสำรองข้อมูล", 0, { priority: "normal", dueDate: day(6), tags: [docs] });
+  const exporting = make.task(list, "Export docs to Markdown", 0, { priority: "low", dueDate: day(9) });
   const migrations = make.task(list, "Write SQLite migrations", 1, {
     priority: "urgent",
     dueDate: day(0),
@@ -54,16 +54,54 @@ function demo(world: World) {
   for (const [title, status] of [["Spaces, folders and lists", 3], ["Tasks and statuses", 3], ["Custom field values", 0], ["Activity log", 0]] as const) {
     make.task(list, title, status, { parentId: migrations.id });
   }
-  make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), tags: [ux] });
+  const dragging = make.task(list, "Drag and drop on the board", 1, { priority: "high", dueDate: day(-1), tags: [ux] });
   make.task(list, "Choose the doc editor", 2, { priority: "normal", dueDate: day(-4) });
   make.task(list, "Set up the Tauri project", 3, { priority: "high" });
-  make.task(list, "Write the product spec", 3, { priority: "normal" });
+  const spec = make.task(list, "Write the product spec", 3, { priority: "normal" });
 
   const solder = make.task(bench, "Solder the bench power supply", 1, { priority: "normal", dueDate: day(1) });
   make.step(solder, "Order the regulator", true);
   make.step(solder, "Check the polarity", false);
   make.task(reading, "The Design of Everyday Things");
   make.task(chores, "Water the plants", 0, { dueDate: day(2), dueTime: "18:00" });
+
+  const text = (id: string) => world.texts[id] ?? { body: "", updatedAt: "", versions: [] };
+  const link = (to: { id: string; title: string }) => `[[${world.details[to.id] ? "task" : "doc"}:${to.id}|${to.title}]]`;
+  const describe = (task: { id: string }, description: string) => {
+    const detail = world.details[task.id];
+    if (detail) detail.description = description;
+  };
+  const project = make.doc("ProjTracker");
+  const model = make.doc("Data model", "", project, [database]);
+  const backup = make.doc("Backup guide", "", project, [docs]);
+  const notes = make.doc("Design notes", "", project, [ux]);
+  const parts = make.doc("Electronics bench", "", null);
+  const journal = make.doc("Journal", `Notes from each day.\n\nToday I settled the ${link(model)}.`);
+  make.doc("Sensor wiring", "", parts, [make.tag("electronics")]);
+  text(project.id).body = `The plan and the notes for the app. Start with ${link(model)}.`;
+  text(model.id).body = `SQLite is the source of truth. Markdown is only for doc bodies and export. The first migration belongs to ${link(migrations)}.
+
+## Rules
+
+- IDs are UUIDv7, so links survive renaming.
+- Delete moves an item to Trash.
+- ค้นหาภาษาไทยได้ด้วย trigram index
+
+\`\`\`sql
+CREATE TABLE link (
+  source_id TEXT NOT NULL,
+  target_id TEXT
+);
+\`\`\``;
+  text(model.id).versions = [
+    { id: "version-2", until: new Date(Date.now() - 3_600_000).toISOString(), body: "SQLite is the source of truth.\n\n## Rules\n\n- IDs are UUIDv7." },
+    { id: "version-1", until: new Date(Date.now() - 90_000_000).toISOString(), body: "SQLite is the source of truth." },
+  ];
+  text(backup.id).body = `Restore keeps IDs, see ${link(model)}.\n\n- [x] Copy the file first\n- [ ] Try ${link(guide)} on another computer`;
+  text(notes.id).body = `## Palette\n\nThe rules for ${link(palette)} and ${link(dragging)}.\n\n| Part | Size |\n| - | -: |\n| Row | 34 |\n| Panel | 404 |\n\n![[list:${list.id}|ProjTracker]]`;
+  describe(migrations, `Follow the tables in ${link(model)}. Never edit a migration that is already committed.`);
+  describe(exporting, `Map IDs from ${link(model)} to file names, the way ${link(backup)} does it.`);
+  describe(spec, `Summed up in ${link(journal)}.`);
   world.structure.resources.push({
     id: "resource-1",
     item: { kind: "list", id: list.id },
@@ -134,6 +172,17 @@ function stress(world: World) {
   }
 }
 
+/** One doc with everything the editor knows, and a long title. */
+function writing(world: World) {
+  demo(world);
+  const make = builder(world);
+  const doc = make.doc(`${LONG} (${THAI})`);
+  const text = world.texts[doc.id];
+  if (text) {
+    text.body = `# Heading 1\n\n## Heading 2\n\n### Heading 3\n\n${LONG}. **Bold**, *italic*, ~~gone~~, \`code\` and [a link](https://example.com).\n\n${THAI} **${THAI}** ${THAI}\n\n1. One\n2. Two\n   - Inside\n\n- [ ] ${LONG}\n- [x] Done\n\n> A quote\n\n---\n\n| ${THAI} | Name |\n| - | - |\n| ${LONG} | [[doc:gone\\|Was deleted]] |\n\n![A picture](https://example.com/a.png)`;
+  }
+}
+
 function spaces(...names: string[]) {
   return (world: World) => names.forEach((name) => builder(world).space(name));
 }
@@ -144,6 +193,7 @@ const scenarios: Record<string, Scenario> = {
   space: { world: spaces("Personal") },
   demo: { world: demo },
   views: { world: views },
+  writing: { world: writing },
   stress: { world: stress },
   slow: { world: demo, delay: 900 },
   broken: { world: demo, failLoad: true },

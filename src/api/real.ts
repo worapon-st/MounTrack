@@ -11,6 +11,17 @@ export const realApi: Api = {
     task: (id) => invoke("load_task_detail", { id }),
     changes: (item) => invoke("load_changes", { item }),
     trash: () => invoke("load_trash"),
+    doc: (id) => invoke("load_doc", { id }),
+    versions: (id) => invoke("load_doc_versions", { id }),
+    backlinks: (item) => invoke("load_backlinks", { item }),
+    links: () => invoke("load_links"),
+  },
+  search: (text) => invoke("search", { text }),
+  files: {
+    export: async () => {
+      const folder = await open({ directory: true, title: "Choose where to put the export" });
+      return folder === null ? null : invoke("export_files", { folder });
+    },
   },
   write: (action) => invoke("write", { action }),
   undo: () => invoke("undo"),

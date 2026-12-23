@@ -1,12 +1,18 @@
 import type {
   Action,
   AppError,
+  Backlink,
   BackupStatus,
   ChangeLine,
   Delta,
+  DocDetail,
+  DocVersion,
+  Exported,
   ItemRef,
+  Link,
   OpenTabs,
   Reverted,
+  SearchHit,
   Settings,
   Structure,
   TabTarget,
@@ -25,6 +31,19 @@ export interface Api {
     /** The last things that happened to the tasks of a folder or a list. */
     changes(item: ItemRef): Promise<ChangeLine[]>;
     trash(): Promise<TrashItem[]>;
+    doc(id: string): Promise<DocDetail>;
+    /** Older texts of a doc, the newest first. */
+    versions(id: string): Promise<DocVersion[]>;
+    /** Tasks and docs whose text links to this one. */
+    backlinks(item: ItemRef): Promise<Backlink[]>;
+    /** Every link there is, for the graph. */
+    links(): Promise<Link[]>;
+  };
+  /** Finds words in titles, descriptions and docs. Thai needs no spaces. */
+  search(text: string): Promise<SearchHit[]>;
+  files: {
+    /** Writes everything as Markdown into a new folder inside the one I choose. Null when I cancel. */
+    export(): Promise<Exported | null>;
   };
   /** The only way to change my data. UI code goes through `features/data`. */
   write(action: Action): Promise<Delta>;

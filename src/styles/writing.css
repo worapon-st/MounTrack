@@ -1,0 +1,205 @@
+/* Text that is written in the Markdown editor. */
+@layer components {
+  .writing {
+    min-height: 1.7em;
+    font-size: var(--text-body);
+    line-height: 1.7;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    outline: none;
+    -webkit-font-variant-ligatures: none;
+    font-variant-ligatures: none;
+
+    > * + * {
+      margin-top: 1rem;
+    }
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      line-height: 1.35;
+      letter-spacing: -0.015em;
+      font-weight: 600;
+    }
+    h1 {
+      font-size: 1.625rem;
+    }
+    h2 {
+      font-size: var(--text-page);
+    }
+    h3 {
+      font-size: 1.125rem;
+    }
+    > :is(h1, h2, h3, h4, h5, h6) {
+      margin-top: 2rem;
+    }
+    > :first-child {
+      margin-top: 0;
+    }
+    > :is(h1, h2, h3, h4, h5, h6) + * {
+      margin-top: 0.625rem;
+    }
+    /* Geist and Anuphan have no italic, so the browser slants them. */
+    em {
+      font-synthesis: style;
+    }
+    a {
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--muted-foreground);
+      text-underline-offset: 0.25em;
+      &:hover {
+        text-decoration-color: currentcolor;
+      }
+    }
+    :is(ul, ol):not(.embed *) {
+      padding-left: 1.5rem;
+    }
+    ul:not(.embed *) {
+      list-style: disc;
+    }
+    ol {
+      list-style: decimal;
+    }
+    :is(ul, ol):not(.embed *) > li {
+      position: relative;
+      margin-top: 0.25rem;
+      &::marker {
+        color: var(--muted-foreground);
+      }
+    }
+    li[data-checked] {
+      list-style: none;
+    }
+    li[data-checked="true"] > div > p:first-child {
+      color: var(--muted-foreground);
+      text-decoration: line-through;
+    }
+    .to-do-box {
+      position: absolute;
+      top: 0.3125rem;
+      left: -1.5rem;
+      width: 1.125rem;
+      height: 1.125rem;
+      border: 1.5px solid var(--muted-foreground);
+      border-radius: 0.3125rem;
+      /* Easier to hit than it looks. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -0.3125rem;
+      }
+      &:hover {
+        border-color: var(--foreground);
+      }
+      &[aria-checked="true"] {
+        border-color: var(--primary);
+        background: var(--primary);
+        &::after {
+          content: "";
+          position: absolute;
+          top: 0.0625rem;
+          left: 0.25rem;
+          width: 0.3125rem;
+          height: 0.5625rem;
+          border: solid var(--primary-foreground);
+          border-width: 0 1.5px 1.5px 0;
+          rotate: 42deg;
+        }
+      }
+    }
+    blockquote {
+      border-left: 2px solid var(--input);
+      padding-left: 1.125rem;
+      color: var(--muted-foreground);
+    }
+    :not(pre) > code {
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      padding: 0.125em 0.375em;
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+    }
+    pre {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--muted);
+      padding: 0.875rem 1.125rem;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: 1.65;
+      white-space: pre;
+      overflow-wrap: normal;
+    }
+    hr {
+      border-top: 1px solid var(--border);
+      margin-block: 1.75rem;
+    }
+    /* The library adds these. As blocks, an empty line has no height and a chip at the end gets a line below it. */
+    .ProseMirror-trailingBreak,
+    .ProseMirror-separator {
+      display: inline;
+    }
+    table {
+      width: max-content;
+      max-width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+    }
+    :is(th, td) {
+      position: relative;
+      min-width: 5rem;
+      border: 1px solid var(--border);
+      padding: 0.4375rem 0.75rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--muted);
+      font-weight: 600;
+    }
+    .selectedCell::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: color-mix(in srgb, var(--foreground) 10%, transparent);
+      pointer-events: none;
+    }
+    .picture {
+      border-radius: var(--radius-sm);
+      background: var(--muted);
+      padding: 0.125em 0.5em;
+      color: var(--muted-foreground);
+    }
+    .is-empty::before {
+      content: attr(data-placeholder);
+      float: left;
+      height: 0;
+      color: var(--muted-foreground);
+      pointer-events: none;
+    }
+    .ProseMirror-selectednode {
+      border-radius: var(--radius-sm);
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    .ProseMirror-gapcursor {
+      position: relative;
+      display: none;
+      pointer-events: none;
+      &::after {
+        content: "";
+        position: absolute;
+        top: -0.5rem;
+        width: 1.25rem;
+        border-top: 1px solid var(--foreground);
+      }
+    }
+    &.ProseMirror-focused .ProseMirror-gapcursor {
+      display: block;
+    }
+  }
+}

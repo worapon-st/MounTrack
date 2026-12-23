@@ -4,6 +4,7 @@ import type { Task } from "@/api";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { useTaskDetail } from "@/features/data/queries";
+import { linkCount, LinkedFrom, useBacklinks } from "@/features/docs/linked-from";
 import { useWorkspace } from "@/features/shell/shell-context";
 import { cn } from "@/lib/cn";
 import { Checklist } from "./checklist";
@@ -70,6 +71,19 @@ export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) 
           )}
         </div>
       )}
+      <LinksHere task={task} />
     </div>
+  );
+}
+
+/** Nothing at all until something links here. */
+function LinksHere({ task }: { task: Task }) {
+  const links = useBacklinks({ kind: "task", id: task.id });
+  if (!links || links.length === 0) return null;
+  return (
+    <section>
+      <h2 className="pb-1 text-section">{linkCount(links.length)}</h2>
+      <LinkedFrom links={links} />
+    </section>
   );
 }

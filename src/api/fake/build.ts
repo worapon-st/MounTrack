@@ -1,4 +1,4 @@
-import type { Field, Folder, List, Priority, Project, Space, Structure, Task, TaskDetail } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, List, Priority, Project, Space, Structure, Task, TaskDetail } from "../types.gen";
 import { statusesOf } from "../predict";
 
 /** Everything the fake remembers. It is never changed in place, so Undo can keep old ones. */
@@ -6,12 +6,15 @@ export interface World {
   structure: Structure;
   tasks: Task[];
   details: Record<string, TaskDetail>;
+  /** What is in each doc. */
+  texts: Record<string, { body: string; updatedAt: string; versions: DocVersion[] }>;
 }
 
 export const emptyWorld: World = {
-  structure: { spaces: [], folders: [], lists: [], statuses: [], tags: [], fields: [], resources: [], views: [] },
+  structure: { spaces: [], folders: [], lists: [], statuses: [], tags: [], fields: [], resources: [], views: [], docs: [] },
   tasks: [],
   details: {},
+  texts: {},
 };
 
 let made = 0;
@@ -111,6 +114,12 @@ export function builder(world: World) {
       world.tasks.push(task);
       world.details[task.id] = { description, checklist: [] };
       return task;
+    },
+    doc(title: string, body = "", parent: Doc | null = null, tags: string[] = []): Doc {
+      const doc: Doc = { id: nextId("doc"), parentId: parent?.id ?? null, title, sortKey: nextKey(), tags };
+      structure.docs.push(doc);
+      world.texts[doc.id] = { body, updatedAt: at, versions: [] };
+      return doc;
     },
     step(task: Task, text: string, done: boolean) {
       world.details[task.id]?.checklist.push({ id: nextId("step"), text, done, sortKey: nextKey() });

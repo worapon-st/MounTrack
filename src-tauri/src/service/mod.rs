@@ -4,10 +4,13 @@
 
 mod change;
 mod check;
+mod docs;
 mod fields;
+pub(crate) mod links;
 mod order;
 mod places;
 mod read;
+mod search;
 mod statuses;
 mod tags;
 mod tasks;
@@ -20,7 +23,10 @@ use rusqlite::Connection;
 
 pub use change::Actor;
 use change::{Change, gone, row, write};
+pub use docs::{detail as doc_detail, versions as doc_versions};
+pub use links::{all as links, backlinks};
 pub use read::{changes, structure, task_detail, tasks};
+pub use search::search;
 pub use trash::list as trash;
 pub use undo::{redo, undo};
 
@@ -62,7 +68,12 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
         Action::CreateView { scope, layout, name, config } => {
             return views::create(change, scope, *layout, name, config).map(Some);
         }
+        Action::CreateDoc { parent_id, title, body } => {
+            return docs::create(change, parent_id.as_deref(), title, body).map(Some);
+        }
 
+        Action::EditDoc { id, edits } => docs::edit(change, id, edits)?,
+        Action::AppendToDoc { id, text } => docs::append(change, id, text)?,
         Action::Rename { item, name } => rename(change, item, name)?,
         Action::Place { item, after } => order::place(change, item.kind, &item.id, after.as_deref())?,
         Action::MoveList { id, space_id, folder_id } => {
@@ -95,7 +106,7 @@ fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
         ItemKind::Resource => "link",
         ItemKind::View => "view",
         ItemKind::Tag => return tags::rename(change, &item.id, name),
-        ItemKind::Task | ItemKind::ChecklistItem => {
+        ItemKind::Task | ItemKind::ChecklistItem | ItemKind::Doc => {
             return Err(AppError::invalid("That has a title, not a name."));
         }
     };

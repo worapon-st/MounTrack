@@ -1,6 +1,7 @@
 import { bySortKey, keyAfter, nearestStatus, predict, statusesOf } from "../predict";
-import type { Action, AppError, ItemRef, LogAction, ProjectEdit, Structure, Task, TaskEdit } from "../types.gen";
+import type { Action, AppError, DocEdit, ItemRef, LogAction, ProjectEdit, Structure, Task, TaskEdit } from "../types.gen";
 import { nextId, nextKey, plainProject, type World } from "./build";
+import { actOnDoc } from "./docs";
 
 /** What was deleted, with all it took along, so it can come back. */
 export interface Deleted {
@@ -80,8 +81,10 @@ export function act(world: World, action: Action): Outcome {
       };
     }
     case "addResource": {
-      if (!/^\S+\.\S+$|^mailto:\S+$/.test(action.url.trim())) refuse("That is not a web address. It starts with https://.");
-      const url = /^(https?:|mailto:)/.test(action.url) ? action.url.trim() : `https://${action.url.trim()}`;
+      const doc = action.url.startsWith("doc:");
+      if (doc && !structure.docs.some(({ id }) => `doc:${id}` === action.url)) refuse("That doc is no longer here.");
+      if (!doc && !/^\S+\.\S+$|^mailto:\S+$/.test(action.url.trim())) refuse("That is not a web address. It starts with https://.");
+      const url = /^(https?|mailto|doc):/.test(action.url) ? action.url.trim() : `https://${action.url.trim()}`;
       const name = action.name.trim() || url;
       const resource = { id: nextId("resource"), item: action.item, name, url, sortKey: nextKey() };
       return { id: resource.id, label: label("resource", name), world: add("resources", resource) };
@@ -116,6 +119,7 @@ export function act(world: World, action: Action): Outcome {
         structure,
         tasks: [...tasks, task],
         details: { ...details, [task.id]: { description, checklist: [] } },
+        texts: world.texts,
       };
       const edited = act(next, { kind: "editTasks", ids: [task.id], edits: action.edits });
       return { id: task.id, label: label("task", title), world: edited.world };
@@ -264,6 +268,12 @@ export function act(world: World, action: Action): Outcome {
         world: { ...from, ...predict(from, { ...action, edits }) },
       };
     }
+    case "createDoc":
+    case "editDoc":
+    case "appendToDoc": {
+      const done = actOnDoc(withTags(world, action.kind === "editDoc" ? cleanTags(action.edits) : []), cleanDoc(action), refuse);
+      return { id: done.id, label: label("doc", done.title, action.kind === "createDoc" ? "create" : "update"), world: done.world };
+    }
     case "restore":
     case "emptyTrash":
       return { id: null, label: label("task", "", action.kind === "restore" ? "restore" : "purge"), world };
@@ -272,8 +282,11 @@ export function act(world: World, action: Action): Outcome {
 
 const tagName = (typed: string) => typed.replace(/^#/, "").trim().replace(/\s+/g, "-");
 
+const cleanTags = (edits: DocEdit[]) => edits.map((edit) => (edit.set === "addTag" ? { ...edit, to: tagName(edit.to) } : edit));
+const cleanDoc = <A extends Action>(action: A): A => (action.kind === "editDoc" ? { ...action, edits: cleanTags(action.edits) } : action);
+
 /** Makes the tags that do not exist yet. */
-function withTags(world: World, edits: (TaskEdit | ProjectEdit)[]): World {
+function withTags(world: World, edits: (TaskEdit | ProjectEdit | DocEdit)[]): World {
   const { structure } = world;
   const names = edits.flatMap((edit) => (edit.set === "addTag" ? [tagName(edit.to)] : []));
   const fresh = names.filter((name) => !structure.tags.some((tag) => tag.name.toLowerCase() === name.toLowerCase()));
@@ -315,7 +328,9 @@ export function nameOf({ structure, tasks, details }: World, { kind, id }: ItemR
     return Object.values(details).flatMap((detail) => detail.checklist).find((step) => step.id === id)?.text ?? "";
   }
   const named = [...Object.values(structure).flat(), ...structure.fields.flatMap((field) => field.options)];
-  return named.find((item) => item.id === id)?.name ?? "";
+  const found = named.find((item) => item.id === id);
+  if (!found) return "";
+  return "title" in found ? found.title : (found.name ?? "");
 }
 
 export function placeOf({ structure, tasks }: World, { kind, id }: ItemRef): string {
@@ -334,6 +349,6 @@ export function bringBack(world: World, from: World): World {
   for (const key of Object.keys(structure) as (keyof Structure)[]) {
     Object.assign(structure, { [key]: merge<{ id: string }>(structure[key], from.structure[key]) });
   }
-  for (const key of ["spaces", "folders", "lists", "statuses", "fields"] as const) structure[key].sort(bySortKey);
-  return { structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details } };
+  for (const key of ["spaces", "folders", "lists", "statuses", "fields", "docs"] as const) structure[key].sort(bySortKey);
+  return { structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
 }

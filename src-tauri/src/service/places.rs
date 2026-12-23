@@ -110,10 +110,17 @@ fn check_project(item: &ItemRef) -> Result<()> {
     }
 }
 
+/// `url` is a web address, or `doc:ID` for a doc of mine.
 pub(super) fn add_resource(change: &Change, item: &ItemRef, name: &str, url: &str) -> Result<String> {
     check_project(item)?;
     change.text(item.kind, &item.id, "id")?;
-    let url = check::url(url)?;
+    let url = match url.strip_prefix("doc:") {
+        Some(doc) => {
+            change.text(ItemKind::Doc, doc, "id")?;
+            url.into()
+        }
+        None => check::url(url)?,
+    };
     let name = if name.trim().is_empty() { url.clone() } else { name.into() };
     change.insert(
         ItemKind::Resource,

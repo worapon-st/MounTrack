@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use super::change::{from_word, gone, word};
-use super::statuses;
+use super::{docs, statuses};
 use crate::error::{AppError, Result};
 use crate::model::{
     ChangeLine, ChecklistItem, Field, FieldOption, FieldType, FieldValue, Folder, ItemKind, ItemRef, List,
@@ -122,6 +122,7 @@ pub fn structure(conn: &Connection) -> Result<Structure> {
             },
         )?,
         views: views(conn)?,
+        docs: docs::tree(conn)?,
     })
 }
 
@@ -270,7 +271,7 @@ pub fn changes(conn: &Connection, item: &ItemRef) -> Result<Vec<ChangeLine>> {
 }
 
 /// Tag ids by item. `ids` is a JSON list, or none for every item of these kinds.
-fn item_tags(
+pub(super) fn item_tags(
     conn: &Connection,
     kinds: &[ItemKind],
     ids: Option<&str>,

@@ -11,6 +11,7 @@ import {
   Calendar,
   CircleDot,
   Eraser,
+  FilePlus2,
   Filter,
   FolderInput,
   Hash,
@@ -33,6 +34,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { newDoc } from "@/features/docs/doc-menu";
 import { deleteItems } from "@/features/places/delete-items";
 import { projectViews } from "@/features/project/views";
 import type { Property, Shell } from "@/features/shell/shell-context";
@@ -165,6 +167,7 @@ function createCommands(shell: Shell): AppCommand[] {
         if (at) shell.setOverlay({ kind: "newFolder", spaceId: at.spaceId });
       },
     },
+    { ...create, id: "new-doc", title: "Create doc", icon: FilePlus2, run: () => newDoc(shell, null) },
     { ...create, id: "new-space", title: "Create space", icon: Layers, run: () => shell.setOverlay({ kind: "newSpace", name: "" }) },
   ];
 }
