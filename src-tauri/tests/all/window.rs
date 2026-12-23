@@ -2,7 +2,7 @@
 
 use workbench_lib::db;
 use workbench_lib::error::ErrorKind;
-use workbench_lib::model::{OpenTabs, Settings, TabTarget, Theme};
+use workbench_lib::model::{AiPlace, AiSettings, OpenTabs, Settings, TabTarget, Theme};
 use workbench_lib::service::workspace;
 
 use crate::common::App;
@@ -65,6 +65,7 @@ fn settings_start_dark_and_are_remembered() {
 
     let changed = Settings {
         capture_key: "Ctrl+Shift+Space".into(),
+        ai: AiSettings { place: AiPlace::Cloud, max_steps: 7, ..AiSettings::default() },
         theme: Theme::Light,
         sidebar_collapsed: true,
         progress_hidden: true,

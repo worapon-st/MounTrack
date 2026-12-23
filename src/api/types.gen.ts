@@ -18,7 +18,7 @@ problem: string | null,
  */
 backups: Array<Backup>, };
 
-export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc" | "timeEntry" | "message" | "comment";
+export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc" | "timeEntry" | "message" | "comment" | "suggestion" | "conversation";
 
 export type ItemRef = { kind: ItemKind, id: string, };
 
@@ -207,7 +207,7 @@ export type TaskEdit = { "set": "title", "to": string } | { "set": "description"
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 
-export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "startTimer", taskId: string, } | { "kind": "stopTimer" } | { "kind": "addTime", taskId: string, startedAt: string, endedAt: string, } | { "kind": "editTime", id: string, startedAt: string, endedAt: string | null, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "createMessage", body: string, } | { "kind": "editMessage", id: string, body: string, } | { "kind": "messageToTask", id: string, listId: string, title: string, edits: Array<TaskEdit>, } | { "kind": "messageToDoc", id: string, docId: string, } | { "kind": "addComment", taskId: string, body: string, } | { "kind": "editComment", id: string, body: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
+export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "startTimer", taskId: string, } | { "kind": "stopTimer" } | { "kind": "addTime", taskId: string, startedAt: string, endedAt: string, } | { "kind": "editTime", id: string, startedAt: string, endedAt: string | null, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "createMessage", body: string, } | { "kind": "editMessage", id: string, body: string, } | { "kind": "messageToTask", id: string, listId: string, title: string, edits: Array<TaskEdit>, } | { "kind": "messageToDoc", id: string, docId: string, } | { "kind": "addComment", taskId: string, body: string, } | { "kind": "editComment", id: string, body: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" } | { "kind": "approve", ids: Array<string>, } | { "kind": "reject", ids: Array<string>, };
 
 export type Delta = { 
 /**
@@ -237,7 +237,15 @@ messages: boolean,
 /**
  * A whole space, folder or list left or came back, so load the tasks again.
  */
-reload: boolean, };
+reload: boolean, 
+/**
+ * A suggestion or a conversation with the agent changed.
+ */
+agent: boolean, 
+/**
+ * Suggestions that were not approved, because they no longer fit.
+ */
+skipped: number, };
 
 export type LogAction = "create" | "update" | "delete" | "restore" | "purge";
 
@@ -275,6 +283,130 @@ export type OpenTabs = { tabs: Array<TabTarget>, active: number, };
 
 export type Theme = "dark" | "light";
 
+export type AiPlace = "local" | "cloud";
+
+export type AiApi = "openAi" | "anthropic";
+
+export type AiModel = { api: AiApi, url: string, 
+/**
+ * The name the server knows it by. Empty until I choose one.
+ */
+model: string, };
+
+export type AiSettings = { 
+/**
+ * Only I change this. The app never moves from one to the other.
+ */
+place: AiPlace, local: AiModel, cloud: AiModel, maxSteps: number, maxMinutes: number, };
+
+export type AiServer = { 
+/**
+ * Such as `localhost:11434`.
+ */
+host: string, 
+/**
+ * What is wrong with the address, if anything.
+ */
+problem: string | null, hasKey: boolean, };
+
+export type AiScope = { 
+/**
+ * Tasks, docs, lists, folders and spaces, each with what is in it.
+ */
+items: Array<ItemRef>, 
+/**
+ * Every task there is.
+ */
+projects: boolean, docs: boolean, notes: boolean, };
+
+export type AiConversation = { id: string, title: string, scope: AiScope, 
+/**
+ * It talks without tools, so it sees nothing of my work.
+ */
+plain: boolean, updatedAt: string, };
+
+export type AiRequest = { 
+/**
+ * None starts a new conversation.
+ */
+conversation: string | null, text: string, scope: AiScope, 
+/**
+ * The item that is open.
+ */
+here: ItemRef | null, 
+/**
+ * Ids of the tasks that are selected.
+ */
+selection: Array<string>, plain: boolean, };
+
+export type RunState = "queued" | "running" | "paused" | "stopped" | "failed" | "done";
+
+export type RunOrder = "pause" | "stop" | "continue";
+
+export type AiTool = "search" | "list_tasks" | "get_task" | "get_doc" | "create_task" | "update_task" | "create_doc" | "append_to_doc";
+
+export type AgentStep = { id: string, 
+/**
+ * None for a tool that does not exist.
+ */
+tool: AiTool | null, 
+/**
+ * The words it searched for, or the name of what it suggested.
+ */
+about: string, 
+/**
+ * What it read.
+ */
+items: Array<ItemRef>, 
+/**
+ * What went wrong, in the words the model got.
+ */
+problem: string | null, at: string, };
+
+export type AgentRun = { id: string, conversation: string, state: RunState, request: string, 
+/**
+ * Markdown. Empty until it is done.
+ */
+answer: string, problem: string | null, 
+/**
+ * The model cannot use tools, so only plain chat is possible.
+ */
+noTools: boolean, place: AiPlace, model: string, here: ItemRef | null, steps: Array<AgentStep>, 
+/**
+ * Without the stretch that goes on now.
+ */
+workedMs: number, runningSince: string | null, maxSteps: number, createdAt: string, updatedAt: string, };
+
+export type RunQuery = { 
+/**
+ * None for those of every conversation.
+ */
+conversation: string | null, limit: number, };
+
+export type SuggestionState = "waiting" | "approved" | "rejected";
+
+export type Suggestion = { id: string, run: string, conversation: string, 
+/**
+ * The name of the item it makes or changes.
+ */
+title: string, reason: string, action: Action, 
+/**
+ * What it changes, or what it made once it was approved.
+ */
+item: ItemRef | null, state: SuggestionState, 
+/**
+ * Why it cannot be approved any more: I changed the item since, or it is gone.
+ */
+outOfDate: string | null, 
+/**
+ * What the agent read before it suggested this.
+ */
+sources: Array<ItemRef>, createdAt: string, };
+
+export type SuggestionQuery = { "kind": "waiting" } | { "kind": "runs", "of": Array<string> };
+
+export type AiEvent = { "kind": "run", id: string, } | { "kind": "text", id: string, text: string, } | { "kind": "suggested", id: string, };
+
 export type Settings = { theme: Theme, sidebarCollapsed: boolean, progressHidden: boolean, 
 /**
  * Spaces and folders that are closed in the sidebar.
@@ -287,4 +419,4 @@ lastView: { [key in string]: string },
 /**
  * Opens the capture window from any program, such as `Ctrl+Alt+KeyN`. Empty means no key.
  */
-captureKey: string, };
+captureKey: string, ai: AiSettings, };

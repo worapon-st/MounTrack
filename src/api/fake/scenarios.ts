@@ -1,5 +1,7 @@
 import { addDays, todayKey } from "@/lib/calendar";
 import type { Happened, Priority, ViewConfig } from "../types.gen";
+import { nothingAsked, leftOver, pictured } from "./agent-seed";
+import type { AgentSeed } from "./agent";
 import { builder, emptyWorld, moment, nextId, nextKey, type World } from "./build";
 
 export interface Scenario {
@@ -9,6 +11,12 @@ export interface Scenario {
   failWrite?: boolean;
   failSave?: boolean;
   keyTaken?: boolean;
+  /** What was asked before. */
+  agent?: (world: World) => AgentSeed;
+  /** No model is chosen yet. */
+  noModel?: boolean;
+  noTools?: boolean;
+  offline?: boolean;
 }
 
 const day = (offset: number) => addDays(todayKey(), offset);
@@ -250,7 +258,7 @@ function spaces(...names: string[]) {
 
 /** Starting data for UI tests, chosen with `?scenario=` in the address. */
 const scenarios: Record<string, Scenario> = {
-  empty: {},
+  empty: { noModel: true },
   space: { world: spaces("Personal") },
   demo: { world: demo },
   views: { world: views },
@@ -261,13 +269,18 @@ const scenarios: Record<string, Scenario> = {
   broken: { world: demo, failLoad: true },
   "refuse-create": { failWrite: true },
   "refuse-write": { world: demo, failWrite: true },
+  agent: { world: demo, agent: pictured },
+  "agent-left": { world: demo, agent: leftOver },
+  "agent-no-model": { world: demo, noModel: true },
+  "agent-no-tools": { world: demo, noTools: true },
+  "agent-offline": { world: demo, offline: true },
   "key-taken": { world: demo, keyTaken: true },
   "refuse-save": { world: spaces("Personal"), failSave: true },
 };
 
-export function scenarioNamed(name: string): Scenario & { start: World } {
+export function scenarioNamed(name: string): Scenario & { start: World; asked: AgentSeed } {
   const scenario = scenarios[name] ?? {};
   const start = structuredClone(emptyWorld);
   scenario.world?.(start);
-  return { ...scenario, start };
+  return { ...scenario, start, asked: scenario.agent?.(start) ?? nothingAsked() };
 }

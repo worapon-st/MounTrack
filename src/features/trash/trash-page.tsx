@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Hash, Link, ListChecks, MessageSquare, PanelsTopLeft, RotateCcw, SlidersHorizontal, StickyNote, Timer, Trash2, type LucideIcon } from "lucide-react";
+import { FileText, Hash, Link, ListChecks, MessageSquare, MessagesSquare, PanelsTopLeft, RotateCcw, SlidersHorizontal, StickyNote, Timer, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AppError, ItemKind, TrashItem } from "@/api";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import { kindNames } from "@/features/data/writer";
 import { Page } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
 import { formatMoment } from "@/lib/date";
-import { CircleDot, Folder, Layers, List, SquareCheck } from "lucide-react";
+import { CircleDashed, CircleDot, Folder, Layers, List, SquareCheck } from "lucide-react";
 
 const icons: Record<ItemKind, LucideIcon> = {
   space: Layers,
@@ -30,6 +30,8 @@ const icons: Record<ItemKind, LucideIcon> = {
   timeEntry: Timer,
   message: StickyNote,
   comment: MessageSquare,
+  suggestion: CircleDashed,
+  conversation: MessagesSquare,
 };
 
 /** Everything that was deleted. It stays here until I empty it. */

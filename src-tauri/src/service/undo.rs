@@ -62,7 +62,7 @@ fn take_back(conn: &mut Connection, mode: Mode, which: &str) -> Result<Option<Re
             back(change, step)?;
         }
         let column = match kind {
-            ItemKind::Task | ItemKind::Doc => "title",
+            ItemKind::Task | ItemKind::Doc | ItemKind::Suggestion | ItemKind::Conversation => "title",
             ItemKind::ChecklistItem => "text",
             ItemKind::Message | ItemKind::Comment => trash::FIRST_LINE,
             ItemKind::TimeEntry => "(SELECT title FROM task WHERE id = task_id)",
@@ -103,6 +103,8 @@ fn rank(step: &Step) -> u8 {
         // A new name for a tag also changes the notes that say it.
         (ItemKind::Tag, LogAction::Update) => 3,
         (ItemKind::Tag | ItemKind::Status, _) => 5,
+        // The change it made says more.
+        (ItemKind::Suggestion, _) => 6,
         _ => 4,
     }
 }

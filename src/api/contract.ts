@@ -1,5 +1,12 @@
 import type {
   Action,
+  AgentRun,
+  AiConversation,
+  AiEvent,
+  AiModel,
+  AiPlace,
+  AiRequest,
+  AiServer,
   AppError,
   Backlink,
   BackupStatus,
@@ -15,9 +22,13 @@ import type {
   OpenTabs,
   ProgressDay,
   Reverted,
+  RunOrder,
+  RunQuery,
   SearchHit,
   Settings,
   Structure,
+  Suggestion,
+  SuggestionQuery,
   TabTarget,
   Task,
   TaskDetail,
@@ -84,6 +95,25 @@ export interface Api {
     hide(): Promise<void>;
     /** Hears about what was written in that window. Answers with a way to stop. */
     onWritten(listener: (delta: Delta) => void): () => void;
+  };
+  /** The assistant. Its changes come through `write`, as `approve` and `reject`. */
+  ai: {
+    /** Where a model is, and whether its address is right. This asks nothing over the network. */
+    server(place: AiPlace, model: AiModel): Promise<AiServer>;
+    /** Keeps the key of a server in the keychain of the system. Empty takes it away. It never comes back out. */
+    saveKey(model: AiModel, key: string): Promise<void>;
+    /** Asks the server for the names of its models. */
+    models(place: AiPlace, model: AiModel): Promise<string[]>;
+    /** The newest first. */
+    conversations(): Promise<AiConversation[]>;
+    /** The newest runs, the oldest of them first. */
+    runs(wanted: RunQuery): Promise<AgentRun[]>;
+    suggestions(wanted: SuggestionQuery): Promise<Suggestion[]>;
+    /** Puts a request in the queue. One runs at a time. */
+    ask(request: AiRequest): Promise<AgentRun>;
+    steer(run: string, order: RunOrder): Promise<AgentRun>;
+    /** Hears about what the agent does. Answers with a way to stop. */
+    onEvent(listener: (event: AiEvent) => void): () => void;
   };
   backups: {
     status(): Promise<BackupStatus>;

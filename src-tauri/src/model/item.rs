@@ -21,6 +21,10 @@ pub enum ItemKind {
     TimeEntry,
     Message,
     Comment,
+    /// A change the agent wants to make.
+    Suggestion,
+    /// With the agent.
+    Conversation,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

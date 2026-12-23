@@ -52,6 +52,8 @@ pub(super) struct Change<'a> {
     messages: Cell<bool>,
     structure: Cell<bool>,
     reload: Cell<bool>,
+    agent: Cell<bool>,
+    pub skipped: Cell<u32>,
 }
 
 /// Runs `work` in one transaction and reports what changed. An error rolls
@@ -87,6 +89,8 @@ pub(super) fn revert(
         messages: Cell::default(),
         structure: Cell::default(),
         reload: Cell::default(),
+        agent: Cell::default(),
+        skipped: Cell::default(),
     };
     let id = work(&change)?;
     let delta = change.delta(id)?;
@@ -111,6 +115,8 @@ pub(super) fn table(kind: ItemKind) -> &'static str {
         ItemKind::TimeEntry => "time_entry",
         ItemKind::Message => "message",
         ItemKind::Comment => "comment",
+        ItemKind::Suggestion => "suggestion",
+        ItemKind::Conversation => "ai_conversation",
     }
 }
 
@@ -306,6 +312,7 @@ impl Change<'_> {
                 self.structure.set(true);
             }
             ItemKind::Message => self.messages.set(true),
+            ItemKind::Suggestion | ItemKind::Conversation => self.agent.set(true),
             // The text of a doc is loaded apart from the tree.
             ItemKind::Doc if action == LogAction::Update && changed("body") => {
                 self.docs.borrow_mut().insert(id.into());
@@ -379,6 +386,18 @@ impl Change<'_> {
         self.log(kind, id, LogAction::Update, Some(before), Some(after))
     }
 
+    /// Does `work`, and takes it back when it fails or when it is only a rehearsal.
+    /// What was done before it stays.
+    pub fn attempt<T>(&self, keep: bool, work: impl FnOnce() -> Result<T>) -> Result<T> {
+        self.tx.execute_batch("SAVEPOINT attempt")?;
+        let result = work();
+        if !keep || result.is_err() {
+            self.tx.execute_batch("ROLLBACK TO attempt")?;
+        }
+        self.tx.execute_batch("RELEASE attempt")?;
+        result
+    }
+
     /// For a change that has no log entry but does change what the UI holds.
     pub fn touch_structure(&self) {
         self.structure.set(true);
@@ -399,6 +418,8 @@ impl Change<'_> {
             docs,
             messages: self.messages.get(),
             reload: self.reload.get(),
+            agent: self.agent.get(),
+            skipped: self.skipped.get(),
         })
     }
 }

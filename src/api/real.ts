@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Api } from "./contract";
-import type { Delta } from "./types.gen";
+import type { AiEvent, Delta } from "./types.gen";
 
 export const realApi: Api = {
   load: {
@@ -49,6 +49,20 @@ export const realApi: Api = {
     hide: () => getCurrentWindow().hide(),
     onWritten: (listener) => {
       const listening = getCurrentWindow().listen<Delta>("captured", ({ payload }) => listener(payload));
+      return () => void listening.then((stop) => stop());
+    },
+  },
+  ai: {
+    server: (place, model) => invoke("load_ai_server", { place, model }),
+    saveKey: (model, key) => invoke("save_ai_key", { model, key }),
+    models: (place, model) => invoke("find_ai_models", { place, model }),
+    conversations: () => invoke("load_conversations"),
+    runs: (wanted) => invoke("load_runs", { wanted }),
+    suggestions: (wanted) => invoke("load_suggestions", { wanted }),
+    ask: (request) => invoke("ask_agent", { request }),
+    steer: (id, order) => invoke("steer_run", { id, order }),
+    onEvent: (listener) => {
+      const listening = getCurrentWindow().listen<AiEvent>("agent", ({ payload }) => listener(payload));
       return () => void listening.then((stop) => stop());
     },
   },

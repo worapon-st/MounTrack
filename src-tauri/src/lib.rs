@@ -1,3 +1,5 @@
+mod agent;
+pub mod ai;
 pub mod backup;
 #[cfg(test)]
 mod bindings;
@@ -31,6 +33,7 @@ pub fn run() {
         .setup(|app| {
             app.manage(commands::Db::new(paths::data_dir(app.handle())));
             app.manage(capture::Key::default());
+            app.manage(agent::Agent::default());
             commands::keep_backed_up(app.handle().clone());
 
             // The UI shows the window after its first paint, so there is no flash.
@@ -74,6 +77,14 @@ pub fn run() {
             commands::save_settings,
             commands::capture_key_problem,
             commands::change_capture_key,
+            agent::load_ai_server,
+            agent::save_ai_key,
+            agent::find_ai_models,
+            agent::load_conversations,
+            agent::load_runs,
+            agent::load_suggestions,
+            agent::ask_agent,
+            agent::steer_run,
         ])
         .run(tauri::generate_context!());
 

@@ -7,6 +7,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
+use crate::agent::Agent;
 use crate::backup::{self, BackupStatus};
 use crate::capture;
 use crate::db;
@@ -42,7 +43,7 @@ impl Db {
         Ok(self.dir.as_ref().map_err(Clone::clone)?)
     }
 
-    fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+    pub fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
         let mut guard = lock(&self.conn);
         let conn = match &mut *guard {
             Some(conn) => conn,
@@ -99,11 +100,17 @@ pub fn choose_backup_folder(db: State<Db>, folder: Option<PathBuf>) -> Result<Ba
 }
 
 #[tauri::command(async)]
-pub fn restore_backup(db: State<Db>, path: PathBuf) -> Result<()> {
+pub fn restore_backup(db: State<Db>, agent: State<Agent>, path: PathBuf) -> Result<()> {
     let _files = lock(&db.files);
-    let mut conn = lock(&db.conn);
-    *conn = None;
-    backup::restore(db.dir()?, &path)
+    {
+        let mut conn = lock(&db.conn);
+        *conn = None;
+        backup::restore(db.dir()?, &path)?;
+    }
+    // The copy may be from a moment when the agent was at work. It does not go on by itself.
+    let stopped = db.with(service::agent::stop_left_over);
+    agent.look();
+    stopped
 }
 
 #[tauri::command(async)]
@@ -184,8 +191,12 @@ pub fn export_files(db: State<Db>, folder: PathBuf) -> Result<Exported> {
 }
 
 #[tauri::command(async)]
-pub fn write(window: WebviewWindow, db: State<Db>, action: Action) -> Result<Delta> {
+pub fn write(window: WebviewWindow, db: State<Db>, agent: State<Agent>, action: Action) -> Result<Delta> {
     let delta = db.with(|conn| service::apply(conn, Actor::Me, &action))?;
+    if matches!(action, Action::Delete { .. }) {
+        // It may have been the conversation that the agent works in.
+        agent.look();
+    }
     // The main window shows what was captured over another program.
     if window.label() == capture::WINDOW {
         let _ = window.emit_to("main", "captured", &delta);

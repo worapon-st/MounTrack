@@ -1,4 +1,4 @@
-import type { Doc, DocVersion, Field, Folder, Happened, List, Message, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, Happened, List, Message, Priority, ProgressDay, Project, Space, Structure, Suggestion, Task, TaskDetail, TimeEntry } from "../types.gen";
 import { hashtagsIn } from "@/lib/hashtags";
 import { statusesOf } from "../predict";
 import type { Told } from "./timeline";
@@ -20,6 +20,10 @@ export interface World {
   timeline: Told[];
   /** How far a list was on days before today. */
   past: (ProgressDay & { listId: string })[];
+  /** What became of the suggestions I decided about. */
+  decided: Record<string, Pick<Suggestion, "state" | "item">>;
+  /** Conversations in Trash. */
+  gone: string[];
 }
 
 export const emptyWorld: World = {
@@ -32,6 +36,8 @@ export const emptyWorld: World = {
   messages: [],
   timeline: [],
   past: [],
+  decided: {},
+  gone: [],
 };
 
 let made = 0;

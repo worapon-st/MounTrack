@@ -153,6 +153,8 @@ export const kindNames: Record<ItemKind, [one: string, many: string]> = {
   timeEntry: ["tracked time", "tracked times"],
   message: ["note", "notes"],
   comment: ["comment", "comments"],
+  suggestion: ["suggestion", "suggestions"],
+  conversation: ["conversation", "conversations"],
 };
 
 /** Undid changing “Write the spec”, or Undid deleting 12 tasks. */

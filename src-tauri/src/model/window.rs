@@ -53,6 +53,7 @@ pub struct Settings {
     pub last_view: BTreeMap<String, String>,
     /// Opens the capture window from any program, such as `Ctrl+Alt+KeyN`. Empty means no key.
     pub capture_key: String,
+    pub ai: super::AiSettings,
 }
 
 impl Default for Settings {
@@ -64,6 +65,7 @@ impl Default for Settings {
             closed: Vec::new(),
             last_view: BTreeMap::new(),
             capture_key: "Ctrl+Alt+KeyN".into(),
+            ai: super::AiSettings::default(),
         }
     }
 }

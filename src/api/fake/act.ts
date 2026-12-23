@@ -330,6 +330,9 @@ function run(world: World, action: Action): Outcome {
       const verb = action.kind === "startTimer" || action.kind === "addTime" ? "create" : "update";
       return { id: done.id, label: label("timeEntry", nameOf(world, { kind: "task", id: done.taskId }), verb), world: done.world };
     }
+    // The agent knows what it suggested.
+    case "approve":
+    case "reject":
     case "restore":
     case "emptyTrash":
       return { id: null, label: label("task", "", action.kind === "restore" ? "restore" : "purge"), world };

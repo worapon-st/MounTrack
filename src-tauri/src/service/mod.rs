@@ -2,6 +2,7 @@
 //! come through here, so validation, the transaction and the activity entry
 //! cannot be skipped.
 
+pub mod agent;
 mod blockers;
 mod change;
 mod check;
@@ -17,6 +18,7 @@ mod read;
 mod repeat;
 mod search;
 mod statuses;
+pub mod suggestions;
 mod tags;
 mod tasks;
 mod time;
@@ -46,6 +48,8 @@ use crate::model::{Action, Delta, ItemKind, ItemRef};
 
 /// Does one thing to my data, completely or not at all.
 pub fn apply(conn: &mut Connection, actor: Actor, action: &Action) -> Result<Delta> {
+    // What I approve is still what the agent did.
+    let actor = if matches!(action, Action::Approve { .. }) { Actor::Ai } else { actor };
     write(conn, actor, |change| run(change, action))
 }
 
@@ -120,8 +124,15 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
         Action::Delete { items } => trash::delete(change, items)?,
         Action::Restore { items } => trash::restore(change, items)?,
         Action::EmptyTrash => trash::empty(change)?,
+        Action::Approve { ids } => suggestions::approve(change, ids)?,
+        Action::Reject { ids } => suggestions::reject(change, ids)?,
     }
     Ok(None)
+}
+
+/// The name of a plain enum value as JSON, SQL and the UI spell it.
+pub(crate) fn word(value: impl serde::Serialize) -> Result<String> {
+    change::word(value)
 }
 
 fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
@@ -140,7 +151,9 @@ fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
         | ItemKind::Doc
         | ItemKind::TimeEntry
         | ItemKind::Message
-        | ItemKind::Comment => return Err(AppError::invalid("That has a title, not a name.")),
+        | ItemKind::Comment
+        | ItemKind::Suggestion
+        | ItemKind::Conversation => return Err(AppError::invalid("That has a title, not a name.")),
     };
     change.update(item.kind, &item.id, row! { "name": check::name(name, what)? })
 }

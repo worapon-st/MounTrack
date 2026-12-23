@@ -5,7 +5,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 
 use super::change::{Change, Row, from_word, gone, row, table, word};
-use super::{read, search, tags, time};
+use super::{agent, read, search, tags, time};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, LogAction, TrashItem};
 
@@ -13,6 +13,12 @@ pub(super) fn delete(change: &Change, items: &[ItemRef]) -> Result<()> {
     for item in items {
         if item.kind == ItemKind::Status {
             return Err(AppError::invalid("Choose which status its tasks get first."));
+        }
+        if item.kind == ItemKind::Suggestion {
+            return Err(AppError::invalid("Approve or reject a suggestion."));
+        }
+        if item.kind == ItemKind::Conversation {
+            agent::stop_all_in(change, &item.id)?;
         }
         if item.kind == ItemKind::View && change.text(ItemKind::View, &item.id, "name")?.is_none() {
             return Err(AppError::invalid("Every place keeps its first list and board."));
@@ -65,7 +71,11 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
         Ok(at(from_word(row[kind].as_str().unwrap_or_default().into())?, id))
     };
     let found = match kind {
-        ItemKind::Space | ItemKind::Tag | ItemKind::Message => vec![],
+        ItemKind::Space
+        | ItemKind::Tag
+        | ItemKind::Message
+        | ItemKind::Suggestion
+        | ItemKind::Conversation => vec![],
         ItemKind::Doc => vec![at(ItemKind::Doc, "parent_id")],
         ItemKind::Folder => vec![at(ItemKind::Space, "space_id")],
         ItemKind::List => vec![at(ItemKind::Space, "space_id"), at(ItemKind::Folder, "folder_id")],
@@ -85,7 +95,10 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
 
 /// Removes everything in Trash for good, with its history. Undo stops here.
 pub(super) fn empty(change: &Change) -> Result<()> {
-    const KINDS: [ItemKind; 15] = [
+    const KINDS: [ItemKind; 17] = [
+        // What is in a conversation goes with it.
+        ItemKind::Conversation,
+        ItemKind::Suggestion,
         ItemKind::Message,
         ItemKind::Comment,
         ItemKind::Doc,
@@ -172,6 +185,7 @@ pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
         (ItemKind::Tag, "name", "''".into()),
         (ItemKind::Doc, "title", "(SELECT title FROM doc WHERE id = item.parent_id)".into()),
         (ItemKind::Message, FIRST_LINE, "''".into()),
+        (ItemKind::Conversation, "title", "''".into()),
         (ItemKind::Comment, FIRST_LINE, "(SELECT title FROM task WHERE id = item.task_id)".into()),
         (ItemKind::Field, "name", format!("coalesce({LIST}, {SPACE})")),
         (ItemKind::FieldOption, "name", "(SELECT name FROM custom_field WHERE id = item.field_id)".into()),

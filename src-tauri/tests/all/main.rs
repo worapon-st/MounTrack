@@ -2,6 +2,7 @@
 //! One program for all of them, because linking is the slow part.
 #![allow(clippy::unwrap_used)]
 
+mod agent;
 mod backup;
 mod blockers;
 mod common;
@@ -10,6 +11,7 @@ mod fields;
 mod messages;
 mod places;
 mod progress;
+mod provider;
 mod random;
 mod recurrence;
 mod statuses;

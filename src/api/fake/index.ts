@@ -1,6 +1,7 @@
 import { todayKey } from "@/lib/calendar";
 import type { Api } from "../contract";
-import type { Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settings, TabTarget } from "../types.gen";
+import type { Action, Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settings, TabTarget } from "../types.gen";
+import { createFakeAgent } from "./agent";
 import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./act";
 import type { World } from "./build";
 import { backlinksTo, linksIn, searchIn } from "./docs";
@@ -20,7 +21,7 @@ interface Step {
 
 export function createFakeApi(name = "empty"): Api {
   const scenario = scenarioNamed(name);
-  const { delay = 0, failWrite = false, failSave = false } = scenario;
+  const { delay = 0, failWrite = false, failSave = false, noModel = false, noTools = false, offline = false } = scenario;
   let { failLoad = false, keyTaken = false } = scenario;
   let world = scenario.start;
   let trash: Deleted[] = [];
@@ -30,7 +31,22 @@ export function createFakeApi(name = "empty"): Api {
   const backups = fakeBackups(name);
   let open: OpenTabs = { tabs: [], active: 0 };
   let favourites: TabTarget[] = [];
-  let settings: Settings = { theme: "dark", sidebarCollapsed: false, progressHidden: false, closed: [], lastView: {}, captureKey: "Ctrl+Alt+KeyN" };
+  let settings: Settings = {
+    theme: "dark",
+    sidebarCollapsed: false,
+    progressHidden: false,
+    closed: [],
+    lastView: {},
+    captureKey: "Ctrl+Alt+KeyN",
+    ai: {
+      place: "local",
+      local: { api: "openAi", url: "http://localhost:11434/v1", model: noModel ? "" : "qwen3:8b" },
+      cloud: { api: "anthropic", url: "https://api.anthropic.com/v1", model: "" },
+      maxSteps: 25,
+      maxMinutes: 10,
+    },
+  };
+  const agent = createFakeAgent({ world: () => world, settings: () => settings, refuse, noTools, offline }, scenario.asked);
 
   const answer = async <T>(value: () => T, fails = false): Promise<T> => {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -47,11 +63,12 @@ export function createFakeApi(name = "empty"): Api {
     const structure = next.structure === world.structure ? null : next.structure;
     const docs = Object.keys(next.texts).filter((doc) => next.texts[doc] !== world.texts[doc]);
     const messages = next.messages !== world.messages;
+    const agent = next.decided !== world.decided || next.gone !== world.gone;
     world = next;
-    return { id, structure, tasks, removed, docs, messages, reload: false };
+    return { id, structure, tasks, removed, docs, messages, reload: false, agent, skipped: 0 };
   }
 
-  function note(outcome: Outcome) {
+  function note(outcome: Outcome, byAi: boolean) {
     const { action, kind } = outcome.label;
     if (kind !== "task") return;
     for (const task of outcome.world.tasks) {
@@ -61,7 +78,7 @@ export function createFakeApi(name = "empty"): Api {
       history.unshift({
         id: `change-${history.length}`,
         at: new Date().toISOString(),
-        byAi: false,
+        byAi,
         taskId: task.id,
         title: task.title,
         listId: task.listId,
@@ -74,11 +91,17 @@ export function createFakeApi(name = "empty"): Api {
   function restored(items: ItemRef[]): Outcome {
     const chosen = trash.filter((entry) => items.some((item) => item.id === entry.item.id));
     const [first] = chosen;
+    const gone = world.gone.filter((id) => !items.some((item) => item.id === id));
     return {
       id: null,
-      world: chosen.reduce((now, entry) => bringBack(now, entry.world), world),
+      world: gone.length < world.gone.length ? { ...world, gone } : chosen.reduce((now, entry) => bringBack(now, entry.world), world),
       label: { action: "restore", kind: first?.item.kind ?? "task", name: first?.name ?? "", count: chosen.length },
     };
+  }
+
+  function forgotten(items: ItemRef[]): Outcome {
+    items.forEach(({ id }) => agent.stopIn(id));
+    return { id: null, world: { ...world, gone: [...world.gone, ...items.map(({ id }) => id)] }, label: { action: "delete", kind: "conversation", name: agent.titleOf(items[0]?.id ?? "") ?? "", count: items.length } };
   }
 
   function step(from: Step[], to: Step[], side: "before" | "after") {
@@ -142,21 +165,22 @@ export function createFakeApi(name = "empty"): Api {
           return become(world);
         }
         const before = { world, trash };
-        const did = action.kind === "restore" ? restored(action.items) : act(world, action);
-        const outcome = { ...did, world: tell(world, did.world) };
+        const decided = action.kind === "approve" || action.kind === "reject" ? agent.decide(action.ids, action.kind === "approve") : null;
+        const did = decided?.outcome ?? (action.kind === "restore" ? restored(action.items) : isTalk(action) ? forgotten(action.items) : act(world, action));
+        const outcome = { ...did, world: tell(world, did.world, action.kind === "approve") };
         if (failWrite) refuse();
         if (action.kind === "restore") trash = trash.filter(({ item }) => !action.items.some(({ id }) => id === item.id));
         if (action.kind === "delete") {
           const deletedAt = new Date().toISOString();
-          const entry = (item: ItemRef) => ({ item, name: nameOf(world, item), place: placeOf(world, item), deletedAt, world });
+          const entry = (item: ItemRef) => ({ item, name: agent.titleOf(item.id) ?? nameOf(world, item), place: placeOf(world, item), deletedAt, world });
           trash = [...action.items.map(entry), ...trash];
         }
-        note(outcome);
+        note(outcome, action.kind === "approve");
         if (action.kind !== "saveView") {
           past.push({ before, after: { world: outcome.world, trash }, label: outcome.label });
           future = [];
         }
-        return become(outcome.world, outcome.id);
+        return { ...become(outcome.world, outcome.id), skipped: decided?.skipped ?? 0 };
       }),
     undo: () => step(past, future, "before"),
     redo: () => step(future, past, "after"),
@@ -182,6 +206,17 @@ export function createFakeApi(name = "empty"): Api {
       hide: () => answer(() => undefined),
       onWritten: () => () => undefined,
     },
+    ai: {
+      server: (place, model) => answer(() => agent.server(place, model)),
+      saveKey: ({ url }, key) => answer(() => agent.saveKey(url, key)),
+      models: () => answer(() => agent.models()),
+      conversations: () => answer(() => agent.conversations()),
+      runs: (wanted) => answer(() => agent.runs(wanted), failLoad),
+      suggestions: (wanted) => answer(() => agent.suggestions(wanted), failLoad),
+      ask: (request) => answer(() => agent.ask(request), failWrite),
+      steer: (id, order) => answer(() => agent.steer(id, order), failWrite),
+      onEvent: agent.onEvent,
+    },
     backups: {
       status: () => answer(() => backups),
       make: () =>
@@ -204,6 +239,8 @@ export function createFakeApi(name = "empty"): Api {
     },
   };
 }
+
+const isTalk = (action: Action): action is Extract<Action, { kind: "delete" }> => action.kind === "delete" && action.items[0]?.kind === "conversation";
 
 /** The real one rejects with a plain object too. */
 function refuse(message = "The database refused the change. The disk is full."): never {

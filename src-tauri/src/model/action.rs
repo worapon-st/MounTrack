@@ -173,6 +173,13 @@ pub enum Action {
         items: Vec<ItemRef>,
     },
     EmptyTrash,
+    /// Makes the changes that the agent suggested. One that no longer fits is left as it is.
+    Approve {
+        ids: Vec<String>,
+    },
+    Reject {
+        ids: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -240,6 +247,10 @@ pub struct Delta {
     pub messages: bool,
     /// A whole space, folder or list left or came back, so load the tasks again.
     pub reload: bool,
+    /// A suggestion or a conversation with the agent changed.
+    pub agent: bool,
+    /// Suggestions that were not approved, because they no longer fit.
+    pub skipped: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

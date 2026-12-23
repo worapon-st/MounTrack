@@ -28,11 +28,11 @@ export function actOnComment(world: World, action: CommentAction, refuse: (messa
 }
 
 /** Adds what is different now to the activity of every task it is about, as the log of the service does. */
-export function tell(before: World, after: World): World {
+export function tell(before: World, after: World, byAi = false): World {
   const old = new Map(before.tasks.map((task) => [task.id, task]));
   const isNew = (id: string | null) => id !== null && !old.has(id);
   const told: Told[] = [];
-  const add = (taskId: string, what: Happened) => told.push(line(taskId, what));
+  const add = (taskId: string, what: Happened) => told.push(line(taskId, what, undefined, byAi));
   for (const task of after.tasks) {
     const was = old.get(task.id);
     if (!was) {
