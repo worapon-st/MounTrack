@@ -8,3 +8,5 @@ src-tauri/gen
 test-results
 playwright-report
 shots
+# Screenshots of other companies' apps. They stay on this computer.
+reference/apps
