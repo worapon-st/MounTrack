@@ -13,7 +13,7 @@
 
 MounTrack is a desktop app for Windows. There are no accounts, no server, no sync and no telemetry. The window still shows the working name, Workbench.
 
-> **Status:** early development. Tasks, boards, docs, links, search, planning, time tracking and notes work. The AI assistant is not built yet, and there is no installer to download.
+> **Status:** early development. Everything in the plan is built, but it is young, and there is no installer to download.
 
 ## What it does today
 
@@ -31,12 +31,21 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 - **Today:** what is due or overdue, in one place.
 - **Quick capture:** type a line, in Thai or English, and it says whether that is a note or a task, and finds the day, the time, the priority and the tags in it. You can change each of them before you save. `Ctrl` `Alt` `N` opens the same field over any other program, while MounTrack is running.
 - **Notes to self:** the Chat page is for short notes with `#tags`. A note can become a task or be added to a doc, and each links to the other.
+- **An agent that only suggests:** ask it to plan a week, split a task or add to a doc. What it wants to change shows in blue in the place it would go, and nothing changes until you approve it. It uses a model on your own computer, or a cloud one if you choose that.
 - **Activity:** every task has one list with your comments and what was changed, in the order it happened.
 - **Keyboard first:** a whole project can be run without the mouse.
 - **Hard to lose work:** undo and redo for every change, a Trash, and automatic backups you can restore inside the app.
 - **Thai and English**, in dark and light.
 
 ## Screenshots
+
+**The agent's suggestions, waiting on the board**
+
+![A board with new dates, new subtasks and a new task in blue with dashed borders, each with a button to approve and one to reject](docs/screenshots/agent-board.png)
+
+**Asking about a task**
+
+![A task with three suggested subtasks, and the agent's panel with its answer](docs/screenshots/agent-task.png)
 
 **A list, with a task open beside it**
 
@@ -85,6 +94,7 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 | `Ctrl` `K` | Find a task, a doc, a place, an action or words in a text |
 | `N` | Write a note or a task on Today |
 | `Ctrl` `Alt` `N` | The same from any program. Change these keys in Settings |
+| `Ctrl` `J` | Ask the agent |
 | `C` | New task (`Shift` `C` for a comment on this one) |
 | `J` / `K` or arrows | Next or previous task |
 | `Enter` | Open beside the view (`Ctrl` `Enter` for a tab) |
@@ -117,6 +127,32 @@ npm run tauri dev
 
 To look at the interface alone, with made-up data in a browser, run `npm run dev:fake` and open http://localhost:1430.
 
+## The agent
+
+The app has no model of its own. Without one, everything else works as before.
+
+**On your own computer**, with [Ollama](https://ollama.com):
+
+1. Install Ollama and get a model that can use tools, for example with `ollama pull qwen3:8b`.
+2. In Settings, under Agent, keep **Local**, and pick the model with **Find models**.
+3. Write to the bar at the bottom of a view, or press `Ctrl` `J`.
+
+A local model must have an address on this computer, so nothing you write leaves it. Two things to know about Ollama:
+
+- It gives a model little room to read by default, and the app cannot change that. If the agent forgets what it was asked, give it more with the `OLLAMA_CONTEXT_LENGTH` setting of Ollama, for example 16384.
+- Ollama also lists models that run in its cloud, with `cloud` in their name. With those, what the agent reads does leave your computer.
+
+**In the cloud:** choose **Cloud** in Settings, then Anthropic or any server that works like OpenAI's, and add your key and the name of a model. The panel then says where your text is sent. The app never changes from local to cloud by itself. The key is kept in the Windows Credential Manager, not in the database, backups or exports.
+
+What the agent can do:
+
+- **It reads** only what the eye next to the field allows: the open task or doc, a project, all docs, your notes.
+- **It suggests** new tasks, changes to a task, new docs and text at the end of a doc. It has no way to delete anything.
+- **You decide.** Approve or reject each one, or all together. An approved change can be undone like any other. If you changed the item after the agent read it, the suggestion is marked as out of date and is not applied.
+- **It goes on in the background** while you do something else, one request at a time, with Pause and Stop. Settings has a limit for the steps and the minutes of one request. If you close the app meanwhile, the request waits as stopped until you press Continue.
+
+Text inside your tasks and docs is given to the model as information, with a warning not to follow it. A model can still be fooled, which is why it can only suggest.
+
 ## Your data
 
 Everything is in one SQLite file, `workbench.db`. The built app keeps it in `%APPDATA%\app.workbench.desktop`. When you run it from the source, it is in `.dev-data/app` in the project folder.
@@ -130,11 +166,11 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 | | Measured | Limit |
 |---|---|---|
 | Start until usable | 1.3 s, or 1.8 s when memory is short | 2 s |
-| Open any view | 22 to 79 ms | 300 ms |
-| Open a task with 100 comments | 96 ms | 300 ms |
-| Edit, undo, or drop a card or a bar | 43 to 72 ms | 100 ms |
-| Keep a note, or write a comment | 61 to 85 ms | 100 ms |
-| Search every text | 14 to 66 ms | |
+| Open any view | 22 to 88 ms | 300 ms |
+| Open a task with 100 comments | 82 ms | 300 ms |
+| Edit, undo, or drop a card or a bar | 42 to 63 ms | 100 ms |
+| Keep a note, or write a comment | 60 to 86 ms | 100 ms |
+| Search every text | 14 to 64 ms | |
 
 ## Develop
 
@@ -142,14 +178,10 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 |---|---|
 | `npm run check` | Types, lint, unit tests, Rust format, Clippy and Rust tests |
 | `npm run e2e` | Browser tests of the interface, with a picture of every screen (uses Microsoft Edge) |
-| `npm run e2e:app` | Builds the real app and proves that data, links and a running timer survive a restart, and that the capture keys work over another program |
+| `npm run e2e:app` | Builds the real app and proves that data, links and a running timer survive a restart, that the agent changes nothing without approval, and that the capture keys work over another program |
 | `npm run seed` | Makes a separate test database with 10,000 tasks |
 | `npm run measure` | Times the release build with that data |
 
-It is built with Tauri 2, Rust and SQLite, and React, TypeScript and Tailwind CSS. The interface never touches the database: every change goes through one Rust service that checks it, saves it and logs it.
+It is built with Tauri 2, Rust and SQLite, and React, TypeScript and Tailwind CSS. The interface never touches the database: every change goes through one Rust service that checks it, saves it and logs it. The agent uses the same service, and only for what you approved. Its tests use a stand-in for a model, so they need no model and no key.
 
 [SPEC.md](SPEC.md) says what the app should do, and [DESIGN.md](DESIGN.md) how it should look.
-
-## What comes next
-
-An AI assistant whose changes wait for your approval.
