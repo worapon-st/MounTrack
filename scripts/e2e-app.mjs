@@ -127,10 +127,23 @@ async function theOrderICreatedSurvivesARestart() {
   await keyboard.press("Control+ArrowUp");
   const wanted = [["Dig", "Harvest", "Weed", "Sow"], ["Water"], [], []];
   await expect.poll(() => columns(page)).toEqual(wanted);
+
+  // A description is not among the tasks in memory, so the open panel has to hear about each change.
+  await page.locator("[data-task]").filter({ hasText: "Dig" }).focus();
+  await keyboard.press("Enter");
+  const description = page.getByRole("complementary", { name: "Dig" }).getByRole("textbox", { name: "Description" });
+  await description.fill("ขุดดินก่อนฝนตก");
+  await page.getByRole("complementary", { name: "Dig" }).getByRole("button", { name: /^Status/ }).focus();
+  await keyboard.press("Control+KeyZ");
+  await expect(description).toHaveValue("");
+  await keyboard.press("Control+Shift+KeyZ");
+  await expect(description).toHaveValue("ขุดดินก่อนฝนตก");
   await first.close();
 
   const second = await launch("order");
   await expect.poll(() => columns(second.page)).toEqual(wanted);
+  await second.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
+  await expect(second.page.getByRole("textbox", { name: "Description" })).toHaveValue("ขุดดินก่อนฝนตก");
   await second.page.screenshot({ path: "shots/real-app-board.png" });
   await second.close();
   return "dragged and moved cards were in the same places";
