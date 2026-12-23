@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect } from "@playwright/test";
+import { fakeOllama } from "./fake-ollama.mjs";
 import { realApp } from "./real-app.mjs";
 
 const run = (command, cwd) => {
@@ -153,6 +154,7 @@ async function theOrderICreatedSurvivesARestart() {
   await second.closeFromOutside();
 
   const third = await launch("order");
+  await third.page.locator("[data-task]").filter({ hasText: "Dig" }).click();
   await expect(third.page.getByRole("textbox", { name: "Description" })).toHaveText("ขุดดินก่อนฝนตก and then rest");
   await third.close();
   return "cards were where I put them, and text typed just before closing was saved";
@@ -276,6 +278,92 @@ async function aRunningTimerSurvivesARestart() {
   return `it showed ${shown}s after a restart, ${real.toFixed(1)}s after it began, and stayed stopped once stopped`;
 }
 
+/** A model on this computer reads, suggests and is stopped. Nothing changes until I approve, and a run that was cut off waits for me. */
+async function theAgentOnlySuggestsAndARunSurvivesARestart() {
+  let hangs = false;
+  const seen = [];
+  const model = await fakeOllama((messages) => {
+    seen.push(messages);
+    const request = messages.findLast(({ role }) => role === "user").content;
+    const results = messages.slice(messages.findLastIndex(({ role }) => role === "user") + 1).filter(({ role }) => role === "tool");
+    if (hangs) return null;
+    if (!request.includes("Move")) return { text: "All is well." };
+    if (results.length === 0) return { use: "list_tasks", input: {} };
+    const id = /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(results[0].content)?.[0];
+    if (results.length === 1) return { use: "update_task", input: { id, due: "2031-05-06", reason: "That day is free." } };
+    return { text: "I suggested **one** new date." };
+  });
+  const first = await launch("agent");
+  const { page } = first;
+  const { keyboard } = page;
+  await page.getByRole("button", { name: "Create your first space" }).last().click();
+  await keyboard.type("Home");
+  await keyboard.press("Enter");
+  await page.getByRole("main").getByRole("button", { name: "Create list" }).click();
+  await keyboard.type("Garden");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Garden");
+  await keyboard.press("c");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await keyboard.type("Dig");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "New task" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("textbox", { name: "Address" }).fill(model.url);
+  await keyboard.press("Enter");
+  await page.getByRole("button", { name: "Find models" }).click();
+  await page.getByRole("option", { name: "fake:1b" }).click();
+  await expect(page.getByRole("textbox", { name: "Model" })).toHaveValue("fake:1b");
+
+  const panel = page.locator("[data-agent-panel]");
+  const card = page.locator("[data-task]").filter({ hasText: "Dig" });
+  const ask = page.getByRole("textbox", { name: "Tell the agent what to do" });
+  await page.getByRole("tab", { name: "Garden" }).click();
+  await ask.fill("Move Dig to a free day");
+  await keyboard.press("Enter");
+  await expect(panel.getByText("I suggested one new date.")).toBeVisible();
+  const stored = () => page.evaluate(() => window.__TAURI_INTERNALS__.invoke("load_tasks")).then((all) => JSON.stringify(all));
+  expect(await stored(), "nothing is written before I approve").not.toContain("2031-05-06");
+  await page.screenshot({ path: "shots/real-app-agent.png" });
+  await card.getByRole("button", { name: /^Approve/ }).click();
+  await expect.poll(stored).toContain("2031-05-06");
+
+  hangs = true;
+  await ask.fill("Think for a long time");
+  await keyboard.press("Enter");
+  const last = panel.locator("[data-run]").last();
+  await expect(last.getByText("Let me see")).toBeVisible();
+  const asked = Date.now();
+  await last.getByRole("button", { name: "Stop" }).click();
+  await expect(last.getByText(/Stopped after/)).toBeVisible();
+  const stopped = Date.now() - asked;
+  expect(stopped, "Stop takes effect at once").toBeLessThan(1000);
+
+  await ask.fill("And once more");
+  await keyboard.press("Enter");
+  await expect(panel.locator("[data-run]").last().getByText("Let me see")).toBeVisible();
+  await first.close();
+
+  hangs = false;
+  const requests = seen.length;
+  const second = await launch("agent");
+  await second.page.getByRole("button", { name: "Today", exact: true }).click();
+  const left = second.page.getByRole("region", { name: "The agent stopped" });
+  await expect(left).toContainText("The app was closed before this was finished.");
+  await new Promise((resolve) => setTimeout(resolve, 1_000));
+  expect(seen.length, "nothing goes on by itself").toBe(requests);
+  await left.getByRole("button", { name: "Continue" }).click();
+  await expect(left).toBeHidden();
+  await second.page.keyboard.press("Control+KeyJ");
+  await second.page.getByRole("button", { name: "Conversations" }).click();
+  await second.page.getByRole("menuitem", { name: "Move Dig" }).click();
+  await expect(second.page.locator("[data-run]").last().getByText("All is well.")).toBeVisible();
+  await second.close();
+  model.close();
+  return `one date was suggested, written only once approved, a run stopped in ${stopped} ms, and one that was cut off went on when asked`;
+}
+
 /** Presses keys the way a keyboard does, for the whole computer. Answers with the moment it did. */
 function pressForReal(...codes) {
   const script = `
@@ -350,6 +438,7 @@ const scenarios = [
   theOrderICreatedSurvivesARestart,
   aLinkSurvivesARenameAndARestart,
   aRunningTimerSurvivesARestart,
+  theAgentOnlySuggestsAndARunSurvivesARestart,
   aDamagedDatabaseIsExplainedKeptAndRecovered,
   aLostDatabaseComesBackFromABackup,
 ];

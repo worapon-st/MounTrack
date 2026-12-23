@@ -1,6 +1,7 @@
 import { Box, ListPlus, Plus, Sun } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { WaitingList } from "@/features/agent/waiting-list";
+import { WorkingCard } from "@/features/agent/working-card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import { useShown } from "@/components/ui/use-shown";
@@ -62,7 +63,10 @@ export function TodayPage() {
                 </section>
               )}
             </div>
-            {workspace.tasks.length > 0 && <TimeTracked today={today} />}
+            <div className="grid min-w-0 grid-cols-1 content-start gap-10">
+              <WorkingCard />
+              {workspace.tasks.length > 0 && <TimeTracked today={today} />}
+            </div>
           </div>
         </div>
         {view.selected.size > 0 && <BulkBar ids={[...view.selected]} onClear={view.clear} />}
