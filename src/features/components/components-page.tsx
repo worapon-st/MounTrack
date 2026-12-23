@@ -1,18 +1,25 @@
-import { Calendar, Check, LayoutGrid, List, PanelRight, Plus, Star, X } from "lucide-react";
+import { Calendar, Check, Copy, Ellipsis, FolderInput, LayoutGrid, List, PanelRight, Plus, Star, Trash2, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { AgentMark } from "@/components/agent/agent-mark";
 import { AgentButton, Suggestion, SuggestionBar, SuggestionChip } from "@/components/agent/suggestion";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Field } from "@/components/ui/input";
 import { Keys } from "@/components/ui/keys";
-import { PriorityIcon } from "@/components/ui/priority-icon";
+import { ContextMenu, Menu, type MenuItem } from "@/components/ui/menu";
+import { OptionList } from "@/components/ui/option-list";
+import { Popover } from "@/components/ui/popover";
+import { PriorityIcon, type Priority } from "@/components/ui/priority-icon";
 import { Segmented } from "@/components/ui/segmented";
 import { ErrorState } from "@/components/ui/state";
 import { StatusIcon } from "@/components/ui/status-icon";
+import { TextArea } from "@/components/ui/text-area";
+import { toast } from "@/components/ui/toast";
 import { Page, SidePanel } from "@/features/shell/page";
+import { formatDue, todayKey } from "@/lib/calendar";
 
 /** Every base component in both themes, to compare with DESIGN.md. */
 export function ComponentsPage() {
@@ -59,6 +66,32 @@ const views = [
   { value: "calendar", label: "Calendar", icon: Calendar },
 ] as const;
 
+const nothing = () => undefined;
+const menuItems: MenuItem[] = [
+  { label: "Copy link", icon: Copy, keys: ["Ctrl", "L"], onSelect: nothing },
+  {
+    label: "Move to",
+    icon: FolderInput,
+    items: [
+      { label: "ProjTracker", onSelect: nothing },
+      { label: "Reading list", onSelect: nothing },
+    ],
+  },
+  { label: "Not available here", disabled: true, onSelect: nothing },
+  "separator",
+  { label: "Move to Trash", icon: Trash2, destructive: true, onSelect: nothing },
+];
+
+const priorities = (
+  [
+    ["urgent", "Urgent"],
+    ["high", "High"],
+    ["normal", "Normal"],
+    ["low", "Low"],
+    ["none", "No priority"],
+  ] as const
+).map(([value, label]) => ({ value, label, icon: <PriorityIcon priority={value} /> }));
+
 function Samples() {
   const [view, setView] = useState<(typeof views)[number]["value"]>("board");
   const [done, setDone] = useState(true);
@@ -98,14 +131,19 @@ function Samples() {
       </Section>
       <Section title="Status and priority">
         <Wrap>
-          {(["todo", "progress", "review", "done"] as const).map((status) => (
+          {(["todo", "progress", "review", "done", "cancelled"] as const).map((status) => (
             <StatusIcon key={status} status={status} />
           ))}
+          <StatusIcon filled={0.25} tone="progress" label="Started" />
           <span className="w-4" />
           {(["urgent", "high", "normal", "low", "none"] as const).map((priority) => (
             <PriorityIcon key={priority} priority={priority} />
           ))}
         </Wrap>
+      </Section>
+      <Section title="Panels, menus and messages">
+        <Floating />
+        <TextArea label="Description" placeholder="Add a description" defaultValue="Page text that can be edited in place. ข้อความที่แก้ไขได้" />
       </Section>
       <Section title="Suggestions">
         <SuggestionBar count={3} onApproveAll={() => undefined} onRejectAll={() => undefined} />
@@ -129,6 +167,58 @@ function Samples() {
         <ErrorState title="The backup did not finish" message="Drive E: is full. Free some space, then try again." onRetry={() => undefined} />
       </Section>
     </div>
+  );
+}
+
+function Floating() {
+  const [priority, setPriority] = useState<Priority>("high");
+  const [tags, setTags] = useState(["ux"]);
+  const [allTags, setAllTags] = useState(["ux", "database", "docs"]);
+  const [day, setDay] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
+  const toggle = (tag: string) => setTags(tags.includes(tag) ? tags.filter((other) => other !== tag) : [...tags, tag]);
+  return (
+    <Wrap>
+      <Popover label="Priority" trigger={<Button>Choose priority</Button>}>
+        {(close) => (
+          <OptionList
+            label="Priority"
+            placeholder="Set priority"
+            options={priorities}
+            selected={[priority]}
+            onSelect={(next) => {
+              setPriority(next);
+              close();
+            }}
+          />
+        )}
+      </Popover>
+      <Popover label="Tags" trigger={<Button>Choose tags</Button>}>
+        <OptionList
+          multiple
+          label="Tags"
+          placeholder="Find or create a tag"
+          options={allTags.map((tag) => ({ value: tag, label: tag }))}
+          selected={tags}
+          onSelect={toggle}
+          onCreate={(tag) => {
+            setAllTags([...allTags, tag]);
+            setTags([...tags, tag]);
+          }}
+        />
+      </Popover>
+      <Popover label="Due date" trigger={<Button>{day ? formatDue(day, todayKey()) : "Choose date"}</Button>}>
+        <DatePicker label="Due date" value={day} onChange={setDay} time={time} onTimeChange={setTime} />
+      </Popover>
+      <Menu label="Task actions" items={menuItems} trigger={<IconButton icon={Ellipsis} label="More" />} />
+      <ContextMenu items={menuItems}>
+        <Button>Right-click me</Button>
+      </ContextMenu>
+      <Button onClick={() => toast({ message: "Moved “Write the product spec” to Trash.", action: { label: "Undo", onSelect: nothing } })}>
+        Show message
+      </Button>
+      <Button onClick={() => toast({ message: "The change was not saved. The disk is full.", tone: "error" })}>Show error</Button>
+    </Wrap>
   );
 }
 
