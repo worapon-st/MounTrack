@@ -1,23 +1,27 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
+import { Toaster } from "@/components/ui/toast";
 import { BackupList } from "@/features/backups/backup-list";
 import { ComponentsPage } from "@/features/components/components-page";
-import { Palette } from "@/features/palette/palette";
+import { structureQuery, tasksQuery } from "@/features/data/queries";
+import { buildWorkspace } from "@/features/data/workspace";
+import { createWriter } from "@/features/data/writer";
+import { ProjectPage } from "@/features/project/project-page";
+import { ProjectsPage } from "@/features/places/projects-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { useSettings } from "@/features/settings/use-settings";
 import { buildCommands } from "@/features/shortcuts/commands";
-import { ShortcutsDialog } from "@/features/shortcuts/shortcuts-dialog";
 import { useShortcuts } from "@/features/shortcuts/use-shortcuts";
-import { NewSpaceDialog } from "@/features/spaces/new-space-dialog";
-import { ProjectsPage } from "@/features/spaces/projects-page";
-import { SpacePage } from "@/features/spaces/space-page";
-import { useSpaces } from "@/features/spaces/use-spaces";
 import { TabStrip } from "@/features/tabs/tab-strip";
 import { activeTarget, openTab, tabKey } from "@/features/tabs/tabs";
-import { describeTarget } from "@/features/tabs/targets";
-import { useTabs } from "@/features/tabs/use-tabs";
+import { labelOf } from "@/features/tabs/targets";
+import { useFavourites, useTabs } from "@/features/tabs/use-tabs";
+import { TaskPage } from "@/features/task/task-page";
 import { TodayPage } from "@/features/today/today-page";
+import { TrashPage } from "@/features/trash/trash-page";
+import { Overlays } from "./overlays";
 import { PlannedPage } from "./planned-page";
 import { ShellContext, type Overlay, type Shell as ShellValue } from "./shell-context";
 import { Sidebar } from "./sidebar";
@@ -25,10 +29,16 @@ import { WindowButtons } from "./window-buttons";
 
 /** Loads what the window needs, then shows it, or says why it cannot. */
 export function Shell() {
-  const spaces = useSpaces();
+  const structure = useQuery(structureQuery);
+  const tasks = useQuery(tasksQuery);
   const tabs = useTabs();
+  const favourites = useFavourites();
   const settings = useSettings();
-  const queries = [settings.query, tabs.query, spaces];
+  const queries = [settings.query, tabs.query, favourites.query, structure, tasks];
+  const workspace = useMemo(
+    () => (structure.data && tasks.data ? buildWorkspace(structure.data, tasks.data) : null),
+    [structure.data, tasks.data],
+  );
 
   const failed = queries.find((query) => query.isError);
   if (failed?.error) {
@@ -48,7 +58,7 @@ export function Shell() {
       </Startup>
     );
   }
-  if (!settings.query.data || !tabs.query.data || !spaces.data) {
+  if (!settings.query.data || !tabs.query.data || !favourites.query.data || !workspace) {
     return (
       <Startup>
         <Loading label="Opening your workspace" />
@@ -56,13 +66,15 @@ export function Shell() {
     );
   }
   return (
-    <Workspace
-      spaces={spaces.data}
+    <Window
+      workspace={workspace}
       tabs={tabs.query.data}
       changeTabs={tabs.change}
+      favourites={favourites.query.data}
+      changeFavourites={favourites.change}
       settings={settings.query.data}
       changeSettings={settings.change}
-      saveFailed={Boolean(tabs.saveError ?? settings.saveError)}
+      saveFailed={Boolean(tabs.saveError ?? favourites.saveError ?? settings.saveError)}
     />
   );
 }
@@ -79,17 +91,21 @@ function Startup({ children }: { children: ReactNode }) {
   );
 }
 
-type WorkspaceProps = Pick<ShellValue, "spaces" | "tabs" | "changeTabs" | "settings" | "changeSettings"> & {
-  saveFailed: boolean;
-};
+type WindowProps = Pick<
+  ShellValue,
+  "workspace" | "tabs" | "changeTabs" | "favourites" | "changeFavourites" | "settings" | "changeSettings"
+> & { saveFailed: boolean };
 
-function Workspace({ saveFailed, ...data }: WorkspaceProps) {
-  const [overlay, setOverlay] = useState<Overlay>(null);
+function Window({ saveFailed, ...data }: WindowProps) {
+  const client = useQueryClient();
+  const [writer] = useState(() => createWriter(client));
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
   const sidebar = useSidebar(data.settings.sidebarCollapsed, (sidebarCollapsed) =>
     data.changeSettings({ sidebarCollapsed }),
   );
   const shell: ShellValue = {
     ...data,
+    ...writer,
     open: (target) => data.changeTabs((open) => openTab(open, target)),
     sidebarCollapsed: sidebar.collapsed,
     toggleSidebar: sidebar.toggle,
@@ -98,11 +114,7 @@ function Workspace({ saveFailed, ...data }: WorkspaceProps) {
   };
   const commands = buildCommands(shell);
   useShortcuts(commands, overlay);
-
   const target = activeTarget(shell.tabs);
-  const { label } = describeTarget(target, shell.spaces);
-  const close = () => setOverlay(null);
-  const openSpace = (id: string) => shell.open({ kind: "space", id });
 
   return (
     <ShellContext value={shell}>
@@ -115,32 +127,18 @@ function Workspace({ saveFailed, ...data }: WorkspaceProps) {
               Your open tabs and settings are not being saved. Check that the disk has free space.
             </p>
           )}
-          <div key={tabKey(target)} role="tabpanel" aria-label={label} className="flex min-h-0 flex-1 gap-2 pr-2 pb-2">
+          <div
+            key={tabKey(target)}
+            role="tabpanel"
+            aria-label={labelOf(target, shell.workspace)}
+            className="flex min-h-0 flex-1 gap-2 pr-2 pb-2"
+          >
             <View target={target} />
           </div>
         </div>
       </div>
-
-      {overlay?.kind === "palette" && (
-        <Palette
-          commands={commands}
-          spaces={shell.spaces}
-          onOpenSpace={openSpace}
-          onCreateSpace={(name) => setOverlay({ kind: "newSpace", name })}
-          onClose={close}
-        />
-      )}
-      {overlay?.kind === "shortcuts" && <ShortcutsDialog commands={commands} onClose={close} />}
-      {overlay?.kind === "newSpace" && (
-        <NewSpaceDialog
-          initialName={overlay.name}
-          onClose={close}
-          onCreated={(space) => {
-            close();
-            openSpace(space.id);
-          }}
-        />
-      )}
+      <Overlays commands={commands} />
+      <Toaster />
     </ShellContext>
   );
 }
@@ -152,7 +150,13 @@ function View({ target }: { target: TabTarget }) {
     case "projects":
       return <ProjectsPage />;
     case "space":
-      return <SpacePage id={target.id} />;
+    case "folder":
+    case "list":
+      return <ProjectPage scope={target} />;
+    case "task":
+      return <TaskPage id={target.id} />;
+    case "trash":
+      return <TrashPage />;
     case "settings":
       return <SettingsPage />;
     case "components":

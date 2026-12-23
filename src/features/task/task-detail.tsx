@@ -1,0 +1,75 @@
+import { ListChecks, ListPlus } from "lucide-react";
+import { useState, type Ref } from "react";
+import type { Task } from "@/api";
+import { Button } from "@/components/ui/button";
+import { ErrorState, Loading } from "@/components/ui/state";
+import { useTaskDetail } from "@/features/data/queries";
+import { useWorkspace } from "@/features/shell/shell-context";
+import { cn } from "@/lib/cn";
+import { Checklist } from "./checklist";
+import { Description } from "./description";
+import { InlineText } from "./inline-text";
+import { Subtasks } from "./subtasks";
+import { TaskChips } from "./task-chips";
+import { TaskFields } from "./task-fields";
+import { useEditTask } from "./use-changes";
+
+type TaskDetailProps = {
+  task: Task;
+  /** In the panel beside a view, where there is less room. */
+  narrow?: boolean;
+  titleRef?: Ref<HTMLTextAreaElement>;
+};
+
+/** Everything about one task. The panel and the page both show it. */
+export function TaskDetail({ task, narrow = false, titleRef }: TaskDetailProps) {
+  const workspace = useWorkspace();
+  const edit = useEditTask(task.id);
+  const { data: detail, error, refetch } = useTaskDetail(task.id);
+  /** A part that is empty shows after it was asked for. */
+  const [opened, setOpened] = useState<"subtasks" | "checklist" | null>(null);
+  const hasSubtasks = task.parentId === null && (workspace.subtasks.has(task.id) || opened === "subtasks");
+  const hasChecklist = (detail?.checklist.length ?? 0) > 0 || opened === "checklist";
+  const canHaveSubtasks = task.parentId === null && !hasSubtasks;
+
+  return (
+    <div className={cn("grid grid-cols-1", narrow ? "gap-4.5" : "gap-5")}>
+      <div className={cn("grid grid-cols-1", narrow ? "gap-3.5" : "gap-5")}>
+        <h1 className="sr-only">{task.title}</h1>
+        <InlineText
+          ref={titleRef}
+          label="Title"
+          value={task.title}
+          required="Give the task a title."
+          onSave={(to) => edit({ set: "title", to })}
+          className={cn("font-semibold", narrow ? "text-page" : "text-task")}
+        />
+        <TaskChips task={task} />
+      </div>
+      <TaskFields task={task} />
+      {detail ? (
+        <Description taskId={task.id} value={detail.description} />
+      ) : error ? (
+        <ErrorState title="The rest of this task did not load" message={error.message} onRetry={() => void refetch()} />
+      ) : (
+        <Loading label="Opening the task" />
+      )}
+      {hasSubtasks && <Subtasks task={task} autoFocus={opened === "subtasks"} />}
+      {detail && hasChecklist && <Checklist taskId={task.id} items={detail.checklist} autoFocus={opened === "checklist"} />}
+      {detail && (canHaveSubtasks || !hasChecklist) && (
+        <div className="-ml-2.5 flex flex-wrap gap-1">
+          {canHaveSubtasks && (
+            <Button variant="ghost" size="sm" onClick={() => setOpened("subtasks")}>
+              <ListPlus /> Add a subtask
+            </Button>
+          )}
+          {!hasChecklist && (
+            <Button variant="ghost" size="sm" onClick={() => setOpened("checklist")}>
+              <ListChecks /> Add a checklist
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

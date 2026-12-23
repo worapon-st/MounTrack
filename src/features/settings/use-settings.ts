@@ -1,5 +1,6 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 import { api, type Settings, type Theme } from "@/api";
+import { useSaved } from "@/features/data/use-saved";
 
 export const settingsQuery = queryOptions({ queryKey: ["settings"], queryFn: api.settings.load });
 
@@ -8,18 +9,13 @@ export function applyTheme(theme: Theme) {
 }
 
 export function useSettings() {
-  const client = useQueryClient();
-  const query = useQuery(settingsQuery);
-  const save = useMutation({ mutationFn: api.settings.save, scope: { id: "settings" } });
-
-  function change(patch: Partial<Settings>) {
-    const current = client.getQueryData(settingsQuery.queryKey);
-    if (!current) return;
-    const next = { ...current, ...patch };
-    client.setQueryData(settingsQuery.queryKey, next);
-    applyTheme(next.theme);
-    save.mutate(next);
-  }
-
-  return { query, change, saveError: save.error };
+  const { query, change, saveError } = useSaved(settingsQuery, api.settings.save);
+  return {
+    query,
+    saveError,
+    change: (patch: Partial<Settings>) => {
+      if (patch.theme) applyTheme(patch.theme);
+      change((settings) => ({ ...settings, ...patch }));
+    },
+  };
 }

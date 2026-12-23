@@ -194,8 +194,8 @@
     *,
     ::before,
     ::after {
-      animation-duration: 0s !important;
-      animation-iteration-count: 1 !important;
+      /* Not a duration of 0: Radix then waits for the end of an animation that never runs, and a menu stays. */
+      animation: none !important;
       transition-duration: 0s !important;
     }
   }

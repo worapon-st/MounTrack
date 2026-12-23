@@ -1,91 +1,231 @@
-import { ArrowLeft, ArrowRight, Keyboard, Moon, PanelLeft, Plus, Search, Sun, X, type LucideIcon } from "lucide-react";
-import type { Shell } from "@/features/shell/shell-context";
-import { closeTab, stepTab } from "@/features/tabs/tabs";
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowLeftToLine,
+  ArrowRight,
+  ArrowRightToLine,
+  ArrowUp,
+  ArrowUpToLine,
+  AppWindow,
+  Calendar,
+  CircleDot,
+  Eraser,
+  Filter,
+  FolderInput,
+  Hash,
+  Keyboard,
+  Layers,
+  ListChecks,
+  ListPlus,
+  Moon,
+  PanelLeft,
+  PanelRight,
+  Pencil,
+  Plus,
+  Redo2,
+  Search,
+  SignalHigh,
+  SquareCheck,
+  Sun,
+  Trash2,
+  Undo2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { deleteItems } from "@/features/places/delete-items";
+import { projectViews } from "@/features/project/views";
+import type { Property, Shell } from "@/features/shell/shell-context";
+import { activeTarget, closeTab, stepTab } from "@/features/tabs/tabs";
 import { pages } from "@/features/tabs/targets";
 import type { Shortcut } from "./shortcut";
+import { viewKeys, type ViewKeys } from "./view-keys";
+
+export const commandGroups = ["Task", "Create", "View", "Go to"] as const;
 
 export interface AppCommand {
   id: string;
   title: string;
-  group: "Create" | "Go to" | "View";
+  group: (typeof commandGroups)[number];
   icon: LucideIcon;
-  shortcut?: Shortcut;
+  /** The first one is shown next to the title. */
+  shortcuts?: Shortcut[];
+  /** Moving around with the keys. It means nothing in the palette. */
+  keysOnly?: boolean;
+  /** Whether it can do anything now. Asked when the palette opens. */
+  available?: () => boolean;
   run: () => void;
 }
 
-export const findShortcut: Shortcut = { code: "KeyK", label: "K", mod: true };
+const key = (code: string, label = code.replace(/^(Key|Digit)/, ""), held: Partial<Shortcut> = {}): Shortcut => ({ code, label, ...held });
+const mod = { mod: true } as const;
+const shift = { shift: true } as const;
+
+export const findShortcut = key("KeyK", "K", { mod: true, whileTyping: true });
 
 /** Every action in the app, once. The palette, the keys and the shortcut list read it. */
 export function buildCommands(shell: Shell): AppCommand[] {
-  const dark = shell.settings.theme === "dark";
+  return [...taskCommands(shell), ...createCommands(shell), ...viewCommands(shell), ...pageCommands(shell)];
+}
+
+function taskCommands(shell: Shell): AppCommand[] {
+  const targets = () => viewKeys().targets?.() ?? [];
+  const available = () => targets().length > 0;
+  const task = (id: string, title: string, icon: LucideIcon, shortcuts: Shortcut[], act: (ids: string[]) => void): AppCommand => ({
+    id,
+    title,
+    group: "Task",
+    icon,
+    shortcuts,
+    available,
+    run: () => {
+      const ids = targets();
+      if (ids.length > 0) act(ids);
+    },
+  });
+  const pick = (property: Property, title: string, icon: LucideIcon, code: string) =>
+    task(property, title, icon, [key(code)], (ids) => shell.setOverlay({ kind: "pick", property, ids }));
+  const move = (id: string, title: string, icon: LucideIcon, act: (keys: ViewKeys) => void, ...shortcuts: Shortcut[]): AppCommand => ({
+    id,
+    title,
+    group: "Task",
+    icon,
+    shortcuts,
+    keysOnly: true,
+    run: () => act(viewKeys()),
+  });
+
+  return [
+    pick("status", "Set status", CircleDot, "KeyS"),
+    pick("priority", "Set priority", SignalHigh, "KeyP"),
+    pick("due", "Set due date", Calendar, "KeyD"),
+    pick("tags", "Set tags", Hash, "KeyT"),
+    pick("list", "Move to another list", FolderInput, "KeyM"),
+    task("rename", "Rename task", Pencil, [key("F2")], ([id = ""]) => {
+      const { rename } = viewKeys();
+      if (rename) rename();
+      else shell.setOverlay({ kind: "rename", item: { kind: "task", id } });
+    }),
+    task("open", "Open beside the list", PanelRight, [key("Enter")], () => viewKeys().open?.(false)),
+    task("open-tab", "Open in a tab", AppWindow, [key("Enter", "Enter", mod)], () => viewKeys().open?.(true)),
+    task("select", "Select or unselect", SquareCheck, [key("KeyX")], () => viewKeys().toggle?.()),
+    task("delete", "Move to Trash", Trash2, [key("Delete")], (ids) => deleteItems(shell, ids.map((id) => ({ kind: "task", id })))),
+    move("next", "Next task", ArrowDown, (keys) => keys.step?.(1, false), key("KeyJ"), key("ArrowDown", "↓")),
+    move("previous", "Previous task", ArrowUp, (keys) => keys.step?.(-1, false), key("KeyK"), key("ArrowUp", "↑")),
+    move("right", "Next column", ArrowRight, (keys) => keys.side?.(1), key("ArrowRight", "→")),
+    move("left", "Previous column", ArrowLeft, (keys) => keys.side?.(-1), key("ArrowLeft", "←")),
+    move("extend-down", "Select the next task too", ListChecks, (keys) => keys.step?.(1, true), key("ArrowDown", "↓", shift), key("KeyJ", "J", shift)),
+    move("extend-up", "Select the previous task too", ListChecks, (keys) => keys.step?.(-1, true), key("ArrowUp", "↑", shift), key("KeyK", "K", shift)),
+    move("select-all", "Select all tasks", ListChecks, (keys) => keys.selectAll?.(), key("KeyA", "A", mod)),
+    move("move-down", "Move the task down", ArrowDownToLine, (keys) => keys.move?.("down"), key("ArrowDown", "↓", mod)),
+    move("move-up", "Move the task up", ArrowUpToLine, (keys) => keys.move?.("up"), key("ArrowUp", "↑", mod)),
+    move("move-right", "Move the task to the next column", ArrowRightToLine, (keys) => keys.move?.("right"), key("ArrowRight", "→", mod)),
+    move("move-left", "Move the task to the previous column", ArrowLeftToLine, (keys) => keys.move?.("left"), key("ArrowLeft", "←", mod)),
+    move("clear", "Close the panel or clear the selection", Eraser, (keys) => keys.clear?.(), key("Escape", "Esc")),
+  ];
+}
+
+function createCommands(shell: Shell): AppCommand[] {
+  const place = (): { spaceId: string; folderId: string | null } | null => {
+    const target = activeTarget(shell.tabs);
+    const { list, folder, space } = shell.workspace;
+    if (target.kind === "space" && space.has(target.id)) return { spaceId: target.id, folderId: null };
+    const inFolder = target.kind === "folder" ? folder.get(target.id) : undefined;
+    if (inFolder) return { spaceId: inFolder.spaceId, folderId: inFolder.id };
+    const inList = target.kind === "list" ? list.get(target.id) : undefined;
+    return inList ? { spaceId: inList.spaceId, folderId: inList.folderId } : null;
+  };
+  const create = { group: "Create", icon: Plus } as const;
   return [
     {
-      id: "new-space",
-      title: "Create space",
-      group: "Create",
-      icon: Plus,
-      run: () => shell.setOverlay({ kind: "newSpace", name: "" }),
+      ...create,
+      id: "new-task",
+      title: "Create task",
+      icon: ListPlus,
+      shortcuts: [key("KeyC")],
+      run: () => shell.setOverlay({ kind: "newTask", listId: viewKeys().newTaskList?.() ?? null }),
     },
-    ...(["today", "projects", "docs", "graph", "chat", "trash", "settings", "components"] as const).map((kind) => ({
-      id: `go-${kind}`,
-      title: pages[kind].label,
-      group: "Go to" as const,
-      icon: pages[kind].icon,
-      run: () => shell.open({ kind }),
+    {
+      ...create,
+      id: "new-list",
+      title: "Create list",
+      available: () => place() !== null,
+      run: () => {
+        const at = place();
+        if (at) shell.setOverlay({ kind: "newList", ...at });
+      },
+    },
+    {
+      ...create,
+      id: "new-folder",
+      title: "Create folder",
+      available: () => place() !== null,
+      run: () => {
+        const at = place();
+        if (at) shell.setOverlay({ kind: "newFolder", spaceId: at.spaceId });
+      },
+    },
+    { ...create, id: "new-space", title: "Create space", icon: Layers, run: () => shell.setOverlay({ kind: "newSpace", name: "" }) },
+  ];
+}
+
+function viewCommands(shell: Shell): AppCommand[] {
+  const dark = shell.settings.theme === "dark";
+  const view = (id: string, title: string, icon: LucideIcon, run: () => void, ...shortcuts: Shortcut[]): AppCommand => ({
+    id,
+    title,
+    group: "View",
+    icon,
+    shortcuts,
+    run,
+  });
+  return [
+    view(
+      "find",
+      "Find",
+      Search,
+      () => shell.setOverlay(shell.overlay?.kind === "palette" ? null : { kind: "palette" }),
+      findShortcut,
+    ),
+    view("undo", "Undo the last change", Undo2, shell.undo, key("KeyZ", "Z", mod)),
+    view("redo", "Redo", Redo2, shell.redo, key("KeyZ", "Z", { ...mod, ...shift }), key("KeyY", "Y", mod)),
+    ...projectViews.map(({ value, label, icon }, index) => ({
+      ...view(`show-${value}`, `Show as ${label.toLowerCase()}`, icon, () => viewKeys().show?.(value), key(`Digit${index + 1}`)),
+      available: () => viewKeys().show !== undefined,
     })),
     {
-      id: "find",
-      title: "Find",
-      group: "View",
-      icon: Search,
-      shortcut: findShortcut,
-      run: () => shell.setOverlay(shell.overlay?.kind === "palette" ? null : { kind: "palette" }),
+      ...view("filter", "Filter tasks", Filter, () => viewKeys().filter?.(), key("KeyF")),
+      available: () => viewKeys().filter !== undefined,
     },
-    {
-      id: "next-tab",
-      title: "Next tab",
-      group: "View",
-      icon: ArrowRight,
-      shortcut: { code: "Tab", label: "Tab", mod: true },
-      run: () => shell.changeTabs((open) => stepTab(open, 1)),
-    },
-    {
-      id: "previous-tab",
-      title: "Previous tab",
-      group: "View",
-      icon: ArrowLeft,
-      shortcut: { code: "Tab", label: "Tab", mod: true, shift: true },
-      run: () => shell.changeTabs((open) => stepTab(open, -1)),
-    },
-    {
-      id: "close-tab",
-      title: "Close tab",
-      group: "View",
-      icon: X,
-      shortcut: { code: "KeyW", label: "W", mod: true },
-      run: () => shell.changeTabs((open) => closeTab(open, open.active)),
-    },
-    {
-      id: "theme",
-      title: dark ? "Use the light theme" : "Use the dark theme",
-      group: "View",
-      icon: dark ? Sun : Moon,
-      run: () => shell.changeSettings({ theme: dark ? "light" : "dark" }),
-    },
-    {
-      id: "sidebar",
-      title: shell.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
-      group: "View",
-      icon: PanelLeft,
-      run: shell.toggleSidebar,
-    },
-    {
-      id: "shortcuts",
-      title: "Keyboard shortcuts",
-      group: "View",
-      icon: Keyboard,
-      shortcut: { code: "Slash", label: "?", shift: true },
-      run: () => shell.setOverlay({ kind: "shortcuts" }),
-    },
+    view("next-tab", "Next tab", ArrowRight, () => shell.changeTabs((open) => stepTab(open, 1)), key("Tab", "Tab", { mod: true, whileTyping: true })),
+    view(
+      "previous-tab",
+      "Previous tab",
+      ArrowLeft,
+      () => shell.changeTabs((open) => stepTab(open, -1)),
+      key("Tab", "Tab", { mod: true, shift: true, whileTyping: true }),
+    ),
+    view(
+      "close-tab",
+      "Close tab",
+      X,
+      () => shell.changeTabs((open) => closeTab(open, open.active)),
+      key("KeyW", "W", { mod: true, whileTyping: true }),
+    ),
+    view("theme", dark ? "Use the light theme" : "Use the dark theme", dark ? Sun : Moon, () =>
+      shell.changeSettings({ theme: dark ? "light" : "dark" }),
+    ),
+    view("sidebar", shell.sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar", PanelLeft, shell.toggleSidebar),
+    view("shortcuts", "Keyboard shortcuts", Keyboard, () => shell.setOverlay({ kind: "shortcuts" }), key("Slash", "?", shift)),
   ];
+}
+
+function pageCommands(shell: Shell): AppCommand[] {
+  return (["today", "projects", "docs", "graph", "chat", "trash", "settings", "components"] as const).map((kind) => ({
+    id: `go-${kind}`,
+    title: pages[kind].label,
+    group: "Go to",
+    icon: pages[kind].icon,
+    run: () => shell.open({ kind }),
+  }));
 }

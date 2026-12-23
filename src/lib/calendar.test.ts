@@ -66,7 +66,7 @@ it("reads a time on the 24 hour clock", () => {
 it("names near days and writes the rest like the mockups", () => {
   expect(["2026-12-22", today, "2026-12-24"].map((key) => formatDue(key, today))).toEqual(["Yesterday", "Today", "Tomorrow"]);
   expect(formatDue("2026-12-25", today)).toBe("Fri 25 Dec");
-  expect(formatDue("2027-01-03", today)).toBe("Sun 3 Jan 2027");
+  expect(["2027-01-03", "2027-08-03"].map((key) => formatDue(key, today))).toEqual(["Sun 3 Jan", "Tue 3 Aug 2027"]);
   expect(formatDue("2027-01-01", "2026-12-31")).toBe("Tomorrow");
   expect(formatFullDay("2026-12-25")).toBe("Friday 25 December 2026");
 });

@@ -2,7 +2,7 @@ import type { OpenTabs, TabTarget } from "@/api";
 
 /** A tab is identified by what it shows, so each item is open at most once. */
 export function tabKey(target: TabTarget): string {
-  return target.kind === "space" ? `space:${target.id}` : target.kind;
+  return "id" in target ? `${target.kind}:${target.id}` : target.kind;
 }
 
 /** Something is always open. With nothing else, that is Today. */
@@ -21,11 +21,22 @@ export function openTab(open: OpenTabs, target: TabTarget): OpenTabs {
   return { tabs: [...open.tabs, target], active: open.tabs.length };
 }
 
+/** Shows `target` in the active tab, for the previous and next arrows. */
+export function replaceTab(open: OpenTabs, target: TabTarget): OpenTabs {
+  if (open.tabs.some((tab) => tabKey(tab) === tabKey(target))) return openTab(open, target);
+  return { ...open, tabs: open.tabs.map((tab, index) => (index === open.active ? target : tab)) };
+}
+
 /** Closing the active tab moves to its right neighbour, or left at the end. */
 export function closeTab({ tabs, active }: OpenTabs, index: number): OpenTabs {
   const rest = tabs.filter((_, position) => position !== index);
   const next = index < active ? active - 1 : Math.min(active, rest.length - 1);
   return withDefault({ tabs: rest, active: next });
+}
+
+/** Closes every tab whose item went away. */
+export function closeWhere(open: OpenTabs, gone: (target: TabTarget) => boolean): OpenTabs {
+  return open.tabs.reduceRight((now, target, index) => (gone(target) ? closeTab(now, index) : now), open);
 }
 
 export function stepTab({ tabs, active }: OpenTabs, by: 1 | -1): OpenTabs {

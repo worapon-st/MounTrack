@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { BackupList } from "@/features/backups/backup-list";
 import { useBackupActions, useBackups } from "@/features/backups/use-backups";
+import { TagList } from "@/features/setup/tag-list";
 import { Page } from "@/features/shell/page";
 import { useShell } from "@/features/shell/shell-context";
 import { formatMoment } from "@/lib/date";
@@ -22,6 +23,9 @@ export function SettingsPage() {
           <Line label="Theme">
             <Segmented label="Theme" value={settings.theme} onValueChange={(theme) => changeSettings({ theme })} options={themes} />
           </Line>
+        </Section>
+        <Section title="Tags">
+          <TagList />
         </Section>
         <Backups />
       </div>

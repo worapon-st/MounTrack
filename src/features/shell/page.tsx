@@ -18,8 +18,17 @@ export function Page({ title, actions, children }: { title: string; actions?: Re
   );
 }
 
+type SidePanelProps = {
+  title: string;
+  /** In place of the title, when the panel has more to show there. */
+  header?: ReactNode;
+  onClose: () => void;
+  className?: string;
+  children: ReactNode;
+};
+
 /** Shows one item next to the list it came from. Escape closes it. */
-export function SidePanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function SidePanel({ title, header, onClose, className, children }: SidePanelProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const before = document.activeElement;
@@ -33,11 +42,16 @@ export function SidePanel({ title, onClose, children }: { title: string; onClose
       ref={ref}
       tabIndex={-1}
       aria-label={title}
-      onKeyDown={(event) => event.key === "Escape" && onClose()}
-      className={cn(panel, "w-101 shrink-0 animate-fade -outline-offset-2")}
+      onKeyDown={(event) => {
+        // A field inside uses Escape first, to leave what is being typed.
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        onClose();
+      }}
+      className={cn(panel, "w-101 shrink-0 animate-fade -outline-offset-2", className)}
     >
-      <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
-        <h2 className="min-w-0 truncate text-section">{title}</h2>
+      <header className="sticky top-0 z-10 flex min-h-15.5 items-center justify-between gap-3 bg-background px-5 py-3">
+        {header ?? <h2 className="min-w-0 truncate text-section">{title}</h2>}
         <IconButton icon={X} label="Close panel" keys={["Esc"]} size="sm" onClick={onClose} />
       </header>
       <div className="px-5 pb-5">{children}</div>

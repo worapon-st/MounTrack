@@ -15,5 +15,5 @@ export default defineConfig({
   },
   // Everything loads from disk, so one larger file costs nothing.
   build: { target: "chrome120", assetsInlineLimit: 0, chunkSizeWarningLimit: 2000 },
-  test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"], restoreMocks: true },
+  test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"], restoreMocks: true },
 });

@@ -28,7 +28,14 @@ export function Dialog({ title, hideTitle = false, onClose, className, children 
         <Radix.Overlay className="fixed inset-0 z-40 animate-fade bg-sidebar/60" />
         <Radix.Content
           aria-describedby={undefined}
-          onCloseAutoFocus={() => opener instanceof HTMLElement && opener.focus()}
+          // A field that is being changed uses Escape to take that back.
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-uses-escape]")) event.preventDefault();
+          }}
+          onCloseAutoFocus={() => {
+            // When this one led to another, that one has the focus by now.
+            if (opener instanceof HTMLElement && !document.querySelector("[role=dialog]")) opener.focus();
+          }}
           className={cn(
             "fixed top-[18vh] left-1/2 z-50 w-[min(27.5rem,calc(100vw-2rem))] -translate-x-1/2 animate-pop rounded-xl border bg-popover text-popover-foreground shadow-float outline-none",
             className,

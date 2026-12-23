@@ -26,6 +26,11 @@ export function todayKey(now = new Date()): string {
   return toKey(now);
 }
 
+/** The day a stored moment fell on, on my own calendar. */
+export function dayOf(iso: string): string {
+  return toKey(new Date(iso));
+}
+
 export function addDays(key: string, days: number): string {
   const { year, month, day } = split(key);
   return toKey(new Date(year, month - 1, day + days, 12));
@@ -106,11 +111,21 @@ export const formatMonth = format({ month: "long", year: "numeric" });
 /** Friday 25 December 2026 */
 export const formatFullDay = (key: string) => `${longWeekday(key)} ${longDay(key)}`;
 
-/** Today, Tomorrow or Yesterday, then Fri 25 Dec, with the year when it is not this one. */
+const NEAR = 180;
+
+/** 25 Dec, with the year only when it could be mistaken. */
+function formatNear(key: string, today: string): string {
+  const near = split(key).year === split(today).year || (key < addDays(today, NEAR) && key > addDays(today, -NEAR));
+  return near ? shortDay(key) : `${shortDay(key)} ${split(key).year}`;
+}
+
+/** Today, Tomorrow or Yesterday, then Fri 25 Dec. */
 export function formatDue(key: string, today: string): string {
   if (key === today) return "Today";
   if (key === addDays(today, 1)) return "Tomorrow";
   if (key === addDays(today, -1)) return "Yesterday";
-  const day = `${shortWeekday(key)} ${shortDay(key)}`;
-  return split(key).year === split(today).year ? day : `${day} ${split(key).year}`;
+  return `${shortWeekday(key)} ${formatNear(key, today)}`;
 }
+
+/** 14 Dec to 3 Jan */
+export const formatRange = (from: string, to: string, today: string) => `${formatNear(from, today)} to ${formatNear(to, today)}`;

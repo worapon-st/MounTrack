@@ -1,7 +1,7 @@
 import { Command } from "cmdk";
 import { Check, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { rank } from "@/features/palette/rank";
+import { ranker } from "@/lib/rank";
 
 type Option<T extends string> = { value: T; label: string; icon?: ReactNode };
 
@@ -41,7 +41,7 @@ export function OptionList<T extends string>(props: OptionListProps<T>) {
       loop
       vimBindings={false}
       defaultValue={selected[0] ?? options[0]?.value ?? ""}
-      filter={(_, query, keywords) => rank(keywords?.join(" ") ?? "", query)}
+      filter={(_, query, keywords) => ranker(query)(keywords?.join(" ") ?? "")}
       className="w-64 max-w-full"
     >
       <Command.Input

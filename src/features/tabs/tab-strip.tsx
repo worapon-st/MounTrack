@@ -10,11 +10,17 @@ import { findShortcut } from "@/features/shortcuts/commands";
 import { keyLabels } from "@/features/shortcuts/shortcut";
 import { cn } from "@/lib/cn";
 import { closeTab, stepTab, tabKey } from "./tabs";
-import { describeTarget } from "./targets";
+import { labelOf, TargetIcon } from "./targets";
+
+const keyChanges: Record<string, (open: OpenTabs) => OpenTabs> = {
+  ArrowRight: (open) => stepTab(open, 1),
+  ArrowLeft: (open) => stepTab(open, -1),
+  Delete: (open) => closeTab(open, open.active),
+};
 
 /** Tabs share the top edge with the window buttons. Empty space drags the window. */
 export function TabStrip() {
-  const { tabs: open, changeTabs, spaces, setOverlay } = useShell();
+  const { tabs: open, changeTabs, workspace, setOverlay } = useShell();
   const list = useRef<HTMLDivElement>(null);
   const focusFollows = useRef(false);
 
@@ -39,13 +45,14 @@ export function TabStrip() {
         aria-label="Open items"
         className="flex min-w-0 gap-1.25 overflow-x-auto [scrollbar-width:none]"
         onKeyDown={(event) => {
-          if (event.key === "ArrowRight") changeFromKeyboard((current) => stepTab(current, 1));
-          if (event.key === "ArrowLeft") changeFromKeyboard((current) => stepTab(current, -1));
-          if (event.key === "Delete") changeFromKeyboard((current) => closeTab(current, current.active));
+          const change = keyChanges[event.key];
+          if (!change || event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
+          changeFromKeyboard(change);
         }}
       >
         {open.tabs.map((target, index) => {
-          const { icon: Icon, label } = describeTarget(target, spaces);
+          const label = labelOf(target, workspace);
           const active = index === open.active;
           const close = () => changeTabs((current) => closeTab(current, index));
           return (
@@ -69,7 +76,7 @@ export function TabStrip() {
                 onClick={() => changeTabs((current) => ({ ...current, active: index }))}
                 className="relative flex h-full min-w-0 flex-1 items-center gap-2 rounded-md pr-8 pl-3 -outline-offset-2 select-none"
               >
-                <Icon aria-hidden className="size-4 shrink-0 stroke-[1.75]" />
+                <TargetIcon target={target} workspace={workspace} />
                 <span className="truncate">{label}</span>
               </button>
               <button

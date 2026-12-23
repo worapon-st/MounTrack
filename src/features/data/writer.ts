@@ -1,0 +1,124 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { api, type Action, type AppError, type Delta, type ItemKind, type LogAction, type Reverted } from "@/api";
+import { predict } from "@/api/predict";
+import { toast } from "@/components/ui/toast";
+import { structureQuery, tasksQuery } from "./queries";
+
+export type Writer = ReturnType<typeof createWriter>;
+
+/**
+ * Sends actions to the service one after another. A change shows at once and the
+ * answers replace the guess when the last one is in, so quick edits never flicker.
+ */
+export function createWriter(client: QueryClient) {
+  let queue: Promise<unknown> = Promise.resolve();
+  let waiting = 0;
+  let failed = false;
+  let answers: Delta[] = [];
+
+  async function send<T extends Delta | { delta: Delta } | null>(call: () => Promise<T>): Promise<T> {
+    waiting += 1;
+    const turn = queue.then(call);
+    queue = turn.catch(() => undefined);
+    try {
+      const answer = await turn;
+      if (answer) answers.push("delta" in answer ? answer.delta : answer);
+      return answer;
+    } catch (error) {
+      failed = true;
+      throw error;
+    } finally {
+      waiting -= 1;
+      // Something new must be there as soon as its maker hears about it.
+      if (waiting === 0 || answers.at(-1)?.id) {
+        for (const delta of answers) show(client, delta);
+        answers = [];
+      }
+      if (waiting === 0 && failed) {
+        failed = false;
+        void client.invalidateQueries({ queryKey: structureQuery.queryKey });
+        void client.invalidateQueries({ queryKey: tasksQuery.queryKey });
+        void client.invalidateQueries({ queryKey: ["task"] });
+      }
+    }
+  }
+
+  /** Rejects with an `AppError`. For a form that shows the reason itself. */
+  function write(action: Action): Promise<Delta> {
+    const structure = client.getQueryData(structureQuery.queryKey);
+    const tasks = client.getQueryData(tasksQuery.queryKey);
+    if (structure && tasks) {
+      const guess = predict({ structure, tasks }, action);
+      if (guess.structure !== structure) client.setQueryData(structureQuery.queryKey, guess.structure);
+      if (guess.tasks !== tasks) client.setQueryData(tasksQuery.queryKey, guess.tasks);
+    }
+    return send(() => api.write(action));
+  }
+
+  const complain = (error: AppError) => toast({ message: error.message, tone: "error" });
+
+  /** The same, for a click or a key. A refusal is shown as a message. */
+  function run(action: Action) {
+    write(action).catch(complain);
+  }
+
+  function takeBack(call: () => Promise<Reverted | null>, word: "Undid" | "Redid", nothing: string) {
+    send(call)
+      .then((done) => toast({ message: done ? describe(word, done) : nothing }))
+      .catch(complain);
+  }
+
+  return {
+    write,
+    run,
+    undo: () => takeBack(api.undo, "Undid", "Nothing to undo."),
+    redo: () => takeBack(api.redo, "Redid", "Nothing to redo."),
+  };
+}
+
+function show(client: QueryClient, delta: Delta) {
+  if (delta.structure) client.setQueryData(structureQuery.queryKey, delta.structure);
+  if (delta.tasks.length > 0 || delta.removed.length > 0) {
+    client.setQueryData(tasksQuery.queryKey, (tasks) => {
+      const changed = new Map(delta.tasks.map((task) => [task.id, task]));
+      const removed = new Set(delta.removed);
+      const kept = (tasks ?? []).flatMap((task) => {
+        const now = changed.get(task.id) ?? task;
+        changed.delete(task.id);
+        return removed.has(task.id) ? [] : [now];
+      });
+      return [...kept, ...changed.values()];
+    });
+  }
+  if (delta.reload) void client.invalidateQueries({ queryKey: tasksQuery.queryKey });
+  for (const task of delta.tasks) void client.invalidateQueries({ queryKey: ["task", task.id] });
+  void client.invalidateQueries({ queryKey: ["trash"] });
+  void client.invalidateQueries({ queryKey: ["changes"] });
+}
+
+const verbs: Record<LogAction, string> = {
+  create: "creating",
+  update: "changing",
+  delete: "deleting",
+  restore: "restoring",
+  purge: "emptying",
+};
+
+export const kindNames: Record<ItemKind, [one: string, many: string]> = {
+  space: ["space", "spaces"],
+  folder: ["folder", "folders"],
+  list: ["list", "lists"],
+  status: ["status", "statuses"],
+  task: ["task", "tasks"],
+  checklistItem: ["checklist item", "checklist items"],
+  tag: ["tag", "tags"],
+  field: ["field", "fields"],
+  fieldOption: ["option", "options"],
+  resource: ["link", "links"],
+  view: ["view", "views"],
+};
+
+/** Undid changing “Write the spec”, or Undid deleting 12 tasks. */
+export function describe(word: "Undid" | "Redid", { action, kind, name, count }: Omit<Reverted, "delta">): string {
+  return `${word} ${verbs[action]} ${count > 1 ? `${count} ${kindNames[kind][1]}` : `“${name}”`}.`;
+}

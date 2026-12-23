@@ -5,6 +5,8 @@ export interface Shortcut {
   label: string;
   mod?: boolean;
   shift?: boolean;
+  /** Also works in a text field, because it is no part of writing. */
+  whileTyping?: boolean;
 }
 
 const isMac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
@@ -33,4 +35,12 @@ export function isTyping(target: EventTarget | null): boolean {
     target instanceof HTMLElement &&
     (target.isContentEditable || target.matches("input:not([type=checkbox]), textarea, select"))
   );
+}
+
+/** A focused button or tab uses these itself, so they are not a command there. A task row is neither. */
+export function usesKeyItself(event: KeyboardEvent): boolean {
+  const { target, code } = event;
+  if (event.defaultPrevented) return true;
+  if (code !== "Enter" && code !== "NumpadEnter" && code !== "Space") return false;
+  return target instanceof HTMLElement && target.closest("button, a, [role=checkbox], [role=tab]") !== null;
 }

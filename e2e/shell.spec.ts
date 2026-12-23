@@ -10,7 +10,7 @@ test("creates a space with the mouse and opens it", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page.getByRole("navigation").getByRole("button", { name: "Personal" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("tab", { name: "Personal" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Personal" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personal", level: 1 })).toBeVisible();
 });
 
 test("creates a space with the keyboard alone, straight from the search text", async ({ page }) => {
@@ -38,7 +38,7 @@ test("says what is wrong and keeps what was typed", async ({ page }) => {
 
 test("works with the network off", async ({ page, context }) => {
   await page.goto(start("demo"));
-  await expect(page.getByRole("button", { name: "Personal" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Personal", exact: true })).toBeVisible();
   await context.setOffline(true);
   await page.getByRole("button", { name: "Create space" }).click();
   await page.keyboard.type("Offline");
@@ -127,6 +127,7 @@ test("focus survives going from Find to another dialog and back out", async ({ p
   await docs.focus();
   await page.keyboard.press("Control+KeyK");
   await page.keyboard.type("Attic");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Name")).toBeFocused();
   await page.keyboard.press("Escape");
@@ -136,7 +137,7 @@ test("focus survives going from Find to another dialog and back out", async ({ p
 test("shows every action before a long list of spaces", async ({ page }) => {
   await page.goto(start("stress"));
   await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByRole("option").first()).toHaveText("Create space");
+  await expect(page.getByRole("option").first()).toContainText("Create task");
   await page.keyboard.type("สำรอง");
   await expect(page.getByRole("option").first()).toContainText("เขียนคู่มือการสำรองข้อมูล");
 });
