@@ -1,5 +1,5 @@
 import type { Api } from "./contract";
-import type { AppError, OpenTabs, Settings, Space } from "./types.gen";
+import type { AppError, Backup, BackupStatus, OpenTabs, Settings, Space } from "./types.gen";
 
 const LONG_NAME =
   "Everything about moving the old workshop into the new building, including the electrics, the benches and who has which key";
@@ -14,11 +14,13 @@ const scenarios: Record<string, { names?: string[]; delay?: number; failLoad?: b
   slow: { names: ["Personal"], delay: 900 },
   broken: { failLoad: true },
   "refuse-create": { failCreate: true },
-  "refuse-save": { failSave: true },
+  "refuse-save": { names: ["Personal"], failSave: true },
 };
 
 export function createFakeApi(scenario = "empty"): Api {
-  const { names = [], delay = 0, failLoad = false, failCreate = false, failSave = false } = scenarios[scenario] ?? {};
+  const { names = [], delay = 0, failCreate = false, failSave = false } = scenarios[scenario] ?? {};
+  let { failLoad = false } = scenarios[scenario] ?? {};
+  const backups = fakeBackups(scenario);
   let made = 0;
   const newSpace = (name: string): Space => {
     const at = new Date().toISOString();
@@ -56,12 +58,48 @@ export function createFakeApi(scenario = "empty"): Api {
       load: () => answer(() => settings, failLoad),
       save: (next) => answer(() => void (settings = structuredClone(next)), failSave),
     },
+    backups: {
+      status: () => answer(() => backups),
+      make: () =>
+        answer(() => {
+          backups.backups.unshift(fakeBackup(new Date(), "automatic"));
+          return backups;
+        }, failSave),
+      chooseFolder: () => answer(() => Object.assign(backups, { folder: "E:\\Backups", isDefaultFolder: false, problem: null })),
+      useDefaultFolder: () => answer(() => Object.assign(backups, { folder: HOME, isDefaultFolder: true, problem: null })),
+      chooseFile: () => answer(() => "E:\\Backups\\workbench.db"),
+      restore: () => answer(() => void (failLoad = false), failSave),
+    },
     window: {
       show: () => answer(() => undefined),
       minimize: () => answer(() => undefined),
       toggleMaximize: () => answer(() => undefined),
       close: () => answer(() => undefined),
     },
+  };
+}
+
+const HOME = "C:\\Users\\me\\AppData\\Roaming\\app.workbench.desktop\\backups";
+
+function fakeBackup(at: Date, reason: Backup["reason"]): Backup {
+  return { path: `${HOME}\\workbench-${at.toISOString()}-${reason}.db`, madeAt: at.toISOString(), reason, bytes: 1_840_000 };
+}
+
+function fakeBackups(scenario: string): BackupStatus {
+  const at = (daysAgo: number, hour: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo, hour);
+  };
+  return {
+    folder: HOME,
+    isDefaultFolder: true,
+    problem: scenario === "stress" ? "A backup could not be saved in E:\\Backups. The device is not ready. The copy was saved in the default folder instead." : null,
+    backups: [
+      fakeBackup(at(0, 0), "automatic"),
+      fakeBackup(at(1, 8), "beforeUpdate"),
+      fakeBackup(at(1, 8), "automatic"),
+      fakeBackup(at(9, 21), "beforeRestore"),
+    ],
   };
 }
 

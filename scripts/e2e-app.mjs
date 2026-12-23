@@ -102,9 +102,33 @@ async function aDamagedDatabaseIsExplainedKeptAndRecovered() {
   return "error shown, file untouched, recovered without a restart";
 }
 
+async function aLostDatabaseComesBackFromABackup() {
+  const file = join(scratch, "lost", "workbench.db");
+  const first = await launch("lost");
+  await first.page.getByRole("button", { name: "Create your first space" }).last().click();
+  await first.page.getByLabel("Name").fill("Personal");
+  await first.page.keyboard.press("Enter");
+  await expect(first.page.getByRole("tab", { name: "Personal" })).toBeVisible();
+  await first.close();
+
+  // Starting makes the copy that has the space in it.
+  const second = await launch("lost");
+  await second.page.getByRole("button", { name: "Settings" }).click();
+  await expect(second.page.getByRole("button", { name: /^Restore Today/ })).toHaveCount(2);
+  await second.close();
+  await writeFile(file, "Overwritten by accident.");
+
+  const third = await launch("lost");
+  await third.page.getByRole("button", { name: /^Restore Today/ }).first().click();
+  await third.page.getByRole("button", { name: "Replace my data" }).click();
+  await expect(third.page.getByRole("navigation").getByRole("button", { name: "Personal" })).toBeVisible();
+  await third.close();
+  return "copied on start, damaged, restored in the window";
+}
+
 let failed = false;
 await Promise.all(
-  [dataSurvivesARestart, aDamagedDatabaseIsExplainedKeptAndRecovered].map(async (scenario) => {
+  [dataSurvivesARestart, aDamagedDatabaseIsExplainedKeptAndRecovered, aLostDatabaseComesBackFromABackup].map(async (scenario) => {
     try {
       console.log(`pass  ${scenario.name}: ${await scenario()}`);
     } catch (error) {

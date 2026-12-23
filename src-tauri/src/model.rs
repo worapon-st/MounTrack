@@ -23,6 +23,7 @@ pub enum TabTarget {
     Graph,
     Chat,
     Trash,
+    Settings,
     Components,
     Space { id: String },
 }

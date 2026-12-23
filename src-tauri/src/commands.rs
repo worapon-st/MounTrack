@@ -1,11 +1,13 @@
 //! Thin adapters between the UI and the service layer. No logic lives here.
 
-use std::path::PathBuf;
-use std::sync::{Mutex, PoisonError};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use rusqlite::Connection;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
+use crate::backup::{self, BackupStatus};
 use crate::db;
 use crate::error::Result;
 use crate::model::{OpenTabs, Settings, Space};
@@ -16,21 +18,86 @@ use crate::service::{Actor, spaces, workspace};
 pub struct Db {
     dir: Result<PathBuf>,
     conn: Mutex<Option<Connection>>,
+    /// Held while database files are copied or replaced. Take it before `conn`.
+    /// It keeps what went wrong with the last backup.
+    files: Mutex<Option<String>>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Db {
     pub fn new(dir: Result<PathBuf>) -> Self {
-        Self { dir, conn: Mutex::new(None) }
+        Self { dir, conn: Mutex::new(None), files: Mutex::new(None) }
+    }
+
+    fn dir(&self) -> Result<&Path> {
+        Ok(self.dir.as_ref().map_err(Clone::clone)?)
     }
 
     fn with<T>(&self, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
-        let mut guard = self.conn.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut guard = lock(&self.conn);
         let conn = match &mut *guard {
             Some(conn) => conn,
-            closed => closed.insert(db::open(self.dir.as_ref().map_err(Clone::clone)?)?),
+            closed => closed.insert(db::open(self.dir()?)?),
         };
         work(conn)
     }
+
+    fn back_up(&self) -> Result<BackupStatus> {
+        let dir = self.dir()?;
+        let mut problem = lock(&self.files);
+        *problem = backup::make_now(dir).unwrap_or_else(|error| Some(error.message));
+        Ok(backup::status(dir, problem.clone()))
+    }
+}
+
+/// One copy when the app starts, then one a day for as long as it stays open.
+pub fn keep_backed_up(app: AppHandle) {
+    std::thread::spawn(move || {
+        let db = app.state::<Db>();
+        while db.with(|_| Ok(())).is_err() {
+            std::thread::sleep(Duration::from_secs(5));
+        }
+        let _ = db.back_up();
+        loop {
+            // Checked often, because a computer that sleeps also stops this clock.
+            std::thread::sleep(Duration::from_secs(600));
+            if db.dir().and_then(backup::is_due).unwrap_or(false) {
+                let _ = db.back_up();
+            }
+        }
+    });
+}
+
+#[tauri::command(async)]
+pub fn backup_status(db: State<Db>) -> Result<BackupStatus> {
+    let problem = lock(&db.files).clone();
+    Ok(backup::status(db.dir()?, problem))
+}
+
+#[tauri::command(async)]
+pub fn back_up(db: State<Db>) -> Result<BackupStatus> {
+    db.back_up()
+}
+
+/// No folder means the default one.
+#[tauri::command(async)]
+pub fn choose_backup_folder(db: State<Db>, folder: Option<PathBuf>) -> Result<BackupStatus> {
+    let mut problem = lock(&db.files);
+    let dir = db.dir()?;
+    db.with(|conn| backup::choose_folder(dir, conn, folder.as_deref()))?;
+    *problem = None;
+    Ok(backup::status(dir, None))
+}
+
+#[tauri::command(async)]
+pub fn restore_backup(db: State<Db>, path: PathBuf) -> Result<()> {
+    let _files = lock(&db.files);
+    let mut conn = lock(&db.conn);
+    *conn = None;
+    backup::restore(db.dir()?, &path)
 }
 
 #[tauri::command(async)]

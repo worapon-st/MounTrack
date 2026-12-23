@@ -26,7 +26,7 @@ export function buildCommands(shell: Shell): AppCommand[] {
       icon: Plus,
       run: () => shell.setOverlay({ kind: "newSpace", name: "" }),
     },
-    ...(["today", "projects", "docs", "graph", "chat", "trash", "components"] as const).map((kind) => ({
+    ...(["today", "projects", "docs", "graph", "chat", "trash", "settings", "components"] as const).map((kind) => ({
       id: `go-${kind}`,
       title: pages[kind].label,
       group: "Go to" as const,

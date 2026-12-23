@@ -90,6 +90,13 @@ export function Sidebar() {
 
         <Row
           {...row}
+          icon={pages.settings.icon}
+          label={pages.settings.label}
+          active={active === "settings"}
+          onClick={() => shell.open({ kind: "settings" })}
+        />
+        <Row
+          {...row}
           strong
           icon={dark ? Sun : Moon}
           label={dark ? "Light" : "Dark"}

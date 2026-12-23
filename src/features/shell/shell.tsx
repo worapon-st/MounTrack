@@ -1,8 +1,10 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
+import { BackupList } from "@/features/backups/backup-list";
 import { ComponentsPage } from "@/features/components/components-page";
 import { Palette } from "@/features/palette/palette";
+import { SettingsPage } from "@/features/settings/settings-page";
 import { useSettings } from "@/features/settings/use-settings";
 import { buildCommands } from "@/features/shortcuts/commands";
 import { ShortcutsDialog } from "@/features/shortcuts/shortcuts-dialog";
@@ -32,11 +34,17 @@ export function Shell() {
   if (failed?.error) {
     return (
       <Startup>
-        <ErrorState
-          title="Your data did not open"
-          message={failed.error.message}
-          onRetry={() => queries.forEach((query) => void query.refetch())}
-        />
+        <div className="grid w-full max-w-150 gap-8">
+          <ErrorState
+            title="Your data did not open"
+            message={failed.error.message}
+            onRetry={() => queries.forEach((query) => void query.refetch())}
+          />
+          <section>
+            <h2 className="pb-2 text-section">Or go back to a backup</h2>
+            <BackupList />
+          </section>
+        </div>
       </Startup>
     );
   }
@@ -66,7 +74,7 @@ function Startup({ children }: { children: ReactNode }) {
       <div data-tauri-drag-region className="flex h-12.5 shrink-0 justify-end">
         <WindowButtons />
       </div>
-      <main className="grid flex-1 place-items-center px-8 pb-12.5">{children}</main>
+      <main className="scroll-quiet grid min-h-0 flex-1 place-items-center overflow-y-auto px-8 pb-12.5">{children}</main>
     </div>
   );
 }
@@ -145,6 +153,8 @@ function View({ target }: { target: TabTarget }) {
       return <ProjectsPage />;
     case "space":
       return <SpacePage id={target.id} />;
+    case "settings":
+      return <SettingsPage />;
     case "components":
       return <ComponentsPage />;
     default:

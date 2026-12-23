@@ -1,3 +1,4 @@
+pub mod backup;
 #[cfg(test)]
 mod bindings;
 mod commands;
@@ -14,8 +15,11 @@ use tauri::Manager;
 
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.manage(commands::Db::new(paths::data_dir(app.handle())));
+            commands::keep_backed_up(app.handle().clone());
 
             // The UI shows the window after its first paint, so there is no flash.
             // If it never gets that far, show the window anyway.
@@ -28,6 +32,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::backup_status,
+            commands::back_up,
+            commands::choose_backup_folder,
+            commands::restore_backup,
             commands::list_spaces,
             commands::create_space,
             commands::load_tabs,

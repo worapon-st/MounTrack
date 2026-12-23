@@ -15,9 +15,15 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "palette", scenario: "demo", open: (page) => page.keyboard.press("Control+KeyK") },
   { name: "shortcuts", scenario: "demo", open: (page) => page.keyboard.press("Shift+Slash") },
   { name: "failed-to-load", scenario: "broken" },
+  { name: "settings", scenario: "demo", open: openSettings },
+  { name: "settings-stress", scenario: "stress", width: 1024, open: openSettings },
+  { name: "restore", scenario: "demo", open: async (page) => (await openSettings(page), await page.getByRole("button", { name: "Restore Today" }).click()) },
   { name: "components", scenario: "demo", height: 1900, open: openComponents },
 ];
 
+async function openSettings(page: Page) {
+  await page.getByRole("button", { name: "Settings" }).click();
+}
 async function choose(page: Page, text: string) {
   await page.keyboard.press("Control+KeyK");
   await page.keyboard.type(text);
@@ -30,23 +36,22 @@ async function openComponents(page: Page) {
   await choose(page, "Components");
 }
 
+// Without motion a screen is in its end state at once, so pictures need no long wait.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
 for (const { name, scenario, width = 1440, height = 900, open } of screens) {
-  for (const theme of ["dark", "light"] as const) {
-    test(`${name} in ${theme} has no visual faults`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await page.goto(`/?scenario=${scenario}`);
-      await expect(page.getByRole("heading").first()).toBeVisible();
-      if (theme === "light") {
-        // A window that failed to load has no switch, so it stays dark.
-        test.skip(scenario === "broken");
-        await page.getByRole("button", { name: "Use the light theme" }).click();
-      }
-      await open?.(page);
-      await page.mouse.move(width - 20, height - 3);
-      await page.waitForTimeout(600);
-      await page.evaluate(() => document.fonts.ready);
+  test(`${name} has no visual faults`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?scenario=${scenario}`);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await open?.(page);
+    await page.mouse.move(width - 20, height - 3);
+    await page.evaluate(() => document.fonts.ready);
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
+      await page.waitForTimeout(150);
       await page.screenshot({ path: `shots/${name}-${theme}.png` });
-      expect(await audit(page)).toEqual([]);
-    });
-  }
+      expect.soft(await audit(page), theme).toEqual([]);
+    }
+  });
 }

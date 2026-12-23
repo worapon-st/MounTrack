@@ -4,6 +4,7 @@ import {
   House,
   Layers,
   MessageSquare,
+  Settings,
   Shapes,
   Trash2,
   Waypoints,
@@ -21,6 +22,7 @@ export const pages: Record<PageKind, { label: string; icon: LucideIcon }> = {
   graph: { label: "Graph", icon: Waypoints },
   chat: { label: "Chat", icon: MessageSquare },
   trash: { label: "Trash", icon: Trash2 },
+  settings: { label: "Settings", icon: Settings },
   components: { label: "Components", icon: Shapes },
 };
 

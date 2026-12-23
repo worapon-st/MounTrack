@@ -3,7 +3,7 @@
 
 use ts_rs::{Config, TS};
 
-use crate::{error, model};
+use crate::{backup, error, model};
 
 const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/api/types.gen.ts");
 
@@ -18,6 +18,9 @@ fn render() -> String {
     export![
         error::ErrorKind,
         error::AppError,
+        backup::BackupReason,
+        backup::Backup,
+        backup::BackupStatus,
         model::Space,
         model::TabTarget,
         model::OpenTabs,

@@ -71,6 +71,7 @@ fn target_to(target: &TabTarget) -> (&'static str, Option<&str>) {
         TabTarget::Graph => ("graph", None),
         TabTarget::Chat => ("chat", None),
         TabTarget::Trash => ("trash", None),
+        TabTarget::Settings => ("settings", None),
         TabTarget::Components => ("components", None),
         TabTarget::Space { id } => ("space", Some(id)),
     }
@@ -84,6 +85,7 @@ fn target_from(kind: &str, id: Option<String>) -> Option<TabTarget> {
         ("graph", _) => TabTarget::Graph,
         ("chat", _) => TabTarget::Chat,
         ("trash", _) => TabTarget::Trash,
+        ("settings", _) => TabTarget::Settings,
         ("components", _) => TabTarget::Components,
         ("space", Some(id)) => TabTarget::Space { id },
         _ => return None,
