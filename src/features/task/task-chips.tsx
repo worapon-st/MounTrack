@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, Gauge, Hash } from "lucide-react";
+import { CalendarDays, CalendarPlus, Gauge, Hash, Repeat } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Task } from "@/api";
 import { PriorityIcon } from "@/components/ui/priority-icon";
@@ -12,6 +12,7 @@ import { PropertyPicker } from "@/features/tasks/property-picker";
 import { StatusMark } from "@/features/tasks/status-mark";
 import { formatDue } from "@/lib/calendar";
 import { formatDuration } from "@/lib/duration";
+import { describeRule } from "@/lib/recurrence";
 import { useToday } from "@/lib/use-today";
 
 /** The properties of a task. The ones it does not have are quieter. */
@@ -65,6 +66,16 @@ export function TaskChips({ task }: { task: Task }) {
           </>
         ),
       )}
+      {/* A subtask comes back with its task. */}
+      {task.parentId === null &&
+        chip(
+          "repeat",
+          "Repeat",
+          task.repeat === null,
+          <>
+            <Repeat aria-hidden /> <span className="truncate">{task.repeat ? describeRule(task.repeat.rule) : "Repeat"}</span>
+          </>,
+        )}
       {chip(
         "estimate",
         "Time estimate",

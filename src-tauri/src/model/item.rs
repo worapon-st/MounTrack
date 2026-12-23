@@ -195,6 +195,7 @@ pub struct Task {
     /// `HH:MM` on my own clock.
     pub due_time: Option<String>,
     pub estimate_minutes: Option<u32>,
+    pub repeat: Option<super::Repeat>,
     pub sort_key: String,
     pub created_at: String,
     pub updated_at: String,

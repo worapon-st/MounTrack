@@ -2,6 +2,7 @@ import type { Task, TaskEdit } from "@/api";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useShell, type Property } from "@/features/shell/shell-context";
 import { CategoryOptions, EstimateField, ListOptions, PriorityOptions, StatusOptions, TagOptions } from "./options";
+import { RepeatPicker } from "./repeat-picker";
 
 type PropertyPickerProps = { property: Property; ids: string[]; onDone: () => void };
 
@@ -55,6 +56,8 @@ export function PropertyPicker({ property, ids, onDone }: PropertyPickerProps) {
           onTimeChange={(to) => edit({ set: "dueTime", to })}
         />
       );
+    case "repeat":
+      return <RepeatPicker value={tasks.length === 1 ? first.repeat : null} due={first.dueDate} onPick={(to) => pick({ set: "repeat", to })} />;
     case "estimate":
       return <EstimateField value={shared((task) => task.estimateMinutes)} onPick={(to) => pick({ set: "estimate", to })} />;
     case "tags":

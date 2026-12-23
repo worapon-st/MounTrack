@@ -106,6 +106,15 @@ export type Exported = { folder: string, docs: number, tasks: number, };
 
 export type Structure = { spaces: Array<Space>, folders: Array<Folder>, lists: Array<List>, statuses: Array<Status>, tags: Array<Tag>, fields: Array<Field>, resources: Array<Resource>, views: Array<SavedView>, docs: Array<Doc>, };
 
+export type RepeatRule = { "every": "day", interval: number, } | { "every": "week", interval: number, days: Array<number>, } | { "every": "month", interval: number, day: number, } | { "every": "year", interval: number, month: number, day: number, };
+
+export type Repeat = { rule: RepeatRule, 
+/**
+ * The day of the rule that this task stands for. The due date can be moved away
+ * from it for once, and the next task still follows the rule.
+ */
+date: string, };
+
 export type Task = { id: string, listId: string, parentId: string | null, title: string, statusId: string, priority: Priority, 
 /**
  * `YYYY-MM-DD`, never converted between time zones.
@@ -114,7 +123,7 @@ startDate: string | null, dueDate: string | null,
 /**
  * `HH:MM` on my own clock.
  */
-dueTime: string | null, estimateMinutes: number | null, sortKey: string, createdAt: string, updatedAt: string, 
+dueTime: string | null, estimateMinutes: number | null, repeat: Repeat | null, sortKey: string, createdAt: string, updatedAt: string, 
 /**
  * Tag ids.
  */
@@ -134,7 +143,7 @@ export type TrashItem = { item: ItemRef, name: string,
  */
 place: string, deletedAt: string, };
 
-export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "estimate", "to": number | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
+export type TaskEdit = { "set": "title", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": string } | { "set": "category", "to": StatusCategory } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "dueTime", "to": string | null } | { "set": "estimate", "to": number | null } | { "set": "repeat", "to": RepeatRule | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string } | { "set": "list", "to": string } | { "set": "field", "to": { id: string, value: FieldValue | null, } } | { "set": "after", "to": string | null };
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 

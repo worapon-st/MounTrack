@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use super::change::{Change, Row, gone, row, word};
 use super::places::{check_dates, checked_day};
-use super::{check, fields, order, statuses, tags};
+use super::{check, fields, order, repeat, statuses, tags};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef, Status, StatusCategory, TaskEdit};
 
@@ -34,7 +34,11 @@ pub(super) fn create(
         "status_id": first.ok_or_else(gone)?.id,
         "sort_key": order::last(change, ItemKind::Task)?,
     };
-    change.insert_with(ItemKind::Task, values, |id| edit(change, &[id.into()], edits))
+    let id = change.insert_with(ItemKind::Task, values, |id| edit_all(change, &[id.into()], edits))?;
+    if is_done(change, &id)? {
+        repeat::finished(change, &id)?;
+    }
+    Ok(id)
 }
 
 fn valid_title(title: &str) -> Result<String> {
@@ -43,6 +47,29 @@ fn valid_title(title: &str) -> Result<String> {
 
 /// Makes the same edits to every task. Moving several keeps them in the given order.
 pub(super) fn edit(change: &Change, ids: &[String], edits: &[TaskEdit]) -> Result<()> {
+    let mut open = Vec::new();
+    if edits.iter().any(|edit| matches!(edit, TaskEdit::Status(_) | TaskEdit::Category(_))) {
+        for id in ids {
+            if !open.contains(&id) && !is_done(change, id)? {
+                open.push(id);
+            }
+        }
+    }
+    edit_all(change, ids, edits)?;
+    for id in open {
+        if is_done(change, id)? {
+            repeat::finished(change, id)?;
+        }
+    }
+    Ok(())
+}
+
+fn is_done(change: &Change, task: &str) -> Result<bool> {
+    let status = change.text(ItemKind::Task, task, "status_id")?.ok_or_else(gone)?;
+    Ok(statuses::one(change.tx, &status)?.category == StatusCategory::Done)
+}
+
+fn edit_all(change: &Change, ids: &[String], edits: &[TaskEdit]) -> Result<()> {
     // Tasks move before subtasks, so a subtask that is chosen too goes along and stays one.
     for edit in edits {
         let TaskEdit::List(list) = edit else { continue };
@@ -109,6 +136,8 @@ fn edit_one(change: &Change, id: &str, edits: &[TaskEdit]) -> Result<()> {
             TaskEdit::Field { id: field, value } => fields::set(change, id, field, value.as_ref())?,
             // Done before all else: the list decides which statuses and fields there are.
             TaskEdit::List(_) => {}
+            // Done after all else, because it needs the due date.
+            TaskEdit::Repeat(_) => {}
             TaskEdit::After(after) => order::place(change, ItemKind::Task, id, after.as_deref())?,
         }
     }
@@ -119,7 +148,20 @@ fn edit_one(change: &Change, id: &str, edits: &[TaskEdit]) -> Result<()> {
     if final_value("due_time").is_some() && final_value("due_date").is_none() {
         return Err(AppError::invalid("Choose a due date before a time."));
     }
-    if values.is_empty() { Ok(()) } else { change.update(ItemKind::Task, id, values) }
+    let no_date = values.contains_key("due_date") && final_value("due_date").is_none();
+    if !values.is_empty() {
+        change.update(ItemKind::Task, id, values)?;
+    }
+    let rule = edits.iter().rev().find_map(|edit| match edit {
+        TaskEdit::Repeat(rule) => Some(rule.as_ref()),
+        _ => None,
+    });
+    match rule {
+        Some(rule) => repeat::set(change, id, rule),
+        // Without a date there is nothing to count from.
+        None if no_date => repeat::set(change, id, None),
+        None => Ok(()),
+    }
 }
 
 fn status_in_list(

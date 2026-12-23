@@ -1,7 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { api, type Action, type AppError, type Delta, type ItemKind, type LogAction, type Reverted } from "@/api";
+import { api, type Action, type AppError, type Delta, type ItemKind, type LogAction, type Reverted, type Task } from "@/api";
 import { predict } from "@/api/predict";
 import { toast } from "@/components/ui/toast";
+import { formatDue, todayKey } from "@/lib/calendar";
 import { structureQuery, tasksQuery } from "./queries";
 
 export type Writer = ReturnType<typeof createWriter>;
@@ -60,7 +61,14 @@ export function createWriter(client: QueryClient) {
 
   /** The same, for a click or a key. A refusal is shown as a message. */
   function run(action: Action) {
-    write(action).catch(complain);
+    const finishes = action.kind === "editTasks" && action.edits.some((edit) => edit.set === "status" || edit.set === "category");
+    const known = finishes ? new Set(client.getQueryData(tasksQuery.queryKey)?.map((task) => task.id)) : null;
+    write(action)
+      .then((delta) => {
+        const back = known ? delta.tasks.filter((task) => task.repeat && !known.has(task.id)) : [];
+        if (back.length > 0) toast({ message: cameBack(back) });
+      })
+      .catch(complain);
   }
 
   function takeBack(call: () => Promise<Reverted | null>, word: "Undid" | "Redid", nothing: string) {
@@ -108,6 +116,13 @@ function show(client: QueryClient, delta: Delta) {
   for (const queryKey of [["backlinks"], ["links"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });
   void client.invalidateQueries({ queryKey: ["changes"] });
+}
+
+/** The next one can be far down the list, so its day is said when it is made. */
+function cameBack([first, ...more]: Task[]): string {
+  if (more.length > 0) return `Made the next ${more.length + 1} repeating tasks.`;
+  const day = formatDue(first?.dueDate ?? "", todayKey()).replace("Tomorrow", "tomorrow");
+  return `The next “${first?.title ?? ""}” is due ${day}.`;
 }
 
 const verbs: Record<LogAction, string> = {

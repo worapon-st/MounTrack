@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::change::{Actor, Change, Mode, Row, from_word, revert, row};
-use super::{fields, tags};
+use super::{fields, repeat, tags};
 use crate::error::{AppError, Result};
 use crate::model::{Delta, FieldValue, ItemKind, ItemRef, LogAction, Reverted};
 
@@ -116,6 +116,8 @@ fn back(change: &Change, step: &Step) -> Result<()> {
         } else if let Some(field) = key.strip_prefix(fields::LOG_PREFIX) {
             let before: Option<FieldValue> = serde_json::from_value(value.clone())?;
             fields::write(change, id, field, before.as_ref())?;
+        } else if key == repeat::RULE || key == repeat::NEXT {
+            repeat::write(change, id, key, value)?;
         } else {
             columns.insert(key.clone(), value.clone());
         }

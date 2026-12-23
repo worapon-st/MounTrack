@@ -129,3 +129,12 @@ export function formatDue(key: string, today: string): string {
 
 /** 14 Dec to 3 Jan */
 export const formatRange = (from: string, to: string, today: string) => `${formatNear(from, today)} to ${formatNear(to, today)}`;
+
+/** How many days the month of this day has. */
+export function lastDayOf(key: string): number {
+  const { year, month } = split(key);
+  return new Date(year, month, 0, 12).getDate();
+}
+
+/** Days since 1970, to count how far two days are apart. */
+export const dayNumber = (key: string): number => Date.parse(`${key}T00:00:00Z`) / 86_400_000;

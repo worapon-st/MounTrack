@@ -8,6 +8,8 @@ export interface World {
   details: Record<string, TaskDetail>;
   /** What is in each doc. */
   texts: Record<string, { body: string; updatedAt: string; versions: DocVersion[] }>;
+  /** Which task came after a repeating one. */
+  later: Record<string, string>;
 }
 
 export const emptyWorld: World = {
@@ -15,6 +17,7 @@ export const emptyWorld: World = {
   tasks: [],
   details: {},
   texts: {},
+  later: {},
 };
 
 let made = 0;
@@ -102,6 +105,7 @@ export function builder(world: World) {
         dueDate: null,
         dueTime: null,
         estimateMinutes: null,
+        repeat: null,
         sortKey: nextKey(),
         createdAt: at,
         updatedAt: at,

@@ -202,6 +202,7 @@ impl Book<'_> {
         property(&mut out, "start", task.start_date.clone());
         property(&mut out, "due", task.due_date.clone());
         property(&mut out, "due_time", task.due_time.clone());
+        property(&mut out, "repeat", serde_json::to_value(task.repeat.as_ref().map(|repeat| &repeat.rule))?);
         property(&mut out, "estimate_minutes", task.estimate_minutes);
         property(&mut out, "tags", self.tags(&task.tags));
         property(&mut out, "list", self.places(task).join(" / "));

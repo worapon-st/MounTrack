@@ -2,6 +2,7 @@ import { bySortKey, keyAfter, nearestStatus, predict, statusesOf } from "../pred
 import type { Action, AppError, DocEdit, ItemRef, LogAction, ProjectEdit, Structure, Task, TaskEdit } from "../types.gen";
 import { nextId, nextKey, plainProject, type World } from "./build";
 import { actOnDoc } from "./docs";
+import { finishRepeats } from "./repeat";
 
 /** What was deleted, with all it took along, so it can come back. */
 export interface Deleted {
@@ -106,6 +107,7 @@ export function act(world: World, action: Action): Outcome {
         dueDate: null,
         dueTime: null,
         estimateMinutes: null,
+        repeat: null,
         sortKey: nextKey(),
         createdAt: at,
         updatedAt: at,
@@ -115,12 +117,7 @@ export function act(world: World, action: Action): Outcome {
         checklistTotal: 0,
       };
       const description = action.edits.find((edit) => edit.set === "description")?.to ?? "";
-      const next: World = {
-        structure,
-        tasks: [...tasks, task],
-        details: { ...details, [task.id]: { description, checklist: [] } },
-        texts: world.texts,
-      };
+      const next: World = { ...world, tasks: [...tasks, task], details: { ...details, [task.id]: { description, checklist: [] } } };
       const edited = act(next, { kind: "editTasks", ids: [task.id], edits: action.edits });
       return { id: task.id, label: label("task", title), world: edited.world };
     }
@@ -131,6 +128,9 @@ export function act(world: World, action: Action): Outcome {
         return edit.set === "addTag" ? { ...edit, to: tagName(edit.to) } : edit;
       });
       const next: World = { ...from, ...predict(from, { ...action, edits }) };
+      if (action.edits.some((edit) => edit.set === "repeat" && edit.to) && next.tasks.some((task) => task.repeat && task.parentId)) {
+        refuse("A subtask comes back with its task. Set the repeat there.");
+      }
       const late = next.tasks.find((task) => action.ids.includes(task.id) && task.startDate && task.dueDate && task.startDate > task.dueDate);
       if (late) refuse(`The start date of “${late.title}” would be after the due date.`);
       const description = action.edits.find((edit) => edit.set === "description")?.to;
@@ -141,7 +141,7 @@ export function act(world: World, action: Action): Outcome {
         next.tasks = next.tasks.map((task) => (action.ids.includes(task.id) ? { ...task, updatedAt: new Date().toISOString() } : task));
       }
       const title = next.tasks.find((task) => task.id === action.ids[0])?.title ?? "";
-      return { id: null, label: label("task", title, "update", action.ids.length), world: next };
+      return { id: null, label: label("task", title, "update", action.ids.length), world: finishRepeats(world, next, action.ids) };
     }
     case "addChecklistItem": {
       const text = clean(action.text, "Write what the step is.");
@@ -350,5 +350,5 @@ export function bringBack(world: World, from: World): World {
     Object.assign(structure, { [key]: merge<{ id: string }>(structure[key], from.structure[key]) });
   }
   for (const key of ["spaces", "folders", "lists", "statuses", "fields", "docs"] as const) structure[key].sort(bySortKey);
-  return { structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
+  return { ...world, structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
 }

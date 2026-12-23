@@ -25,6 +25,7 @@ import {
   Pencil,
   Plus,
   Redo2,
+  Repeat,
   Search,
   SignalHigh,
   SquareCheck,
@@ -101,6 +102,7 @@ function taskCommands(shell: Shell): AppCommand[] {
     pick("status", "Set status", CircleDot, "KeyS"),
     pick("priority", "Set priority", SignalHigh, "KeyP"),
     pick("due", "Set due date", Calendar, "KeyD"),
+    pick("repeat", "Repeat", Repeat, "KeyR"),
     pick("tags", "Set tags", Hash, "KeyT"),
     pick("list", "Move to another list", FolderInput, "KeyM"),
     task("rename", "Rename task", Pencil, [key("F2")], ([id = ""]) => {

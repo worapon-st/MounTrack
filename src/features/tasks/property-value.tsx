@@ -28,7 +28,7 @@ export function PropertyValue({ by, task, workspace, today, limit = Infinity }: 
       return task.priority === "none" ? null : <PriorityIcon priority={task.priority} className="size-3.5" />;
     case "due":
       if (!task.dueDate) return null;
-      return <DueLabel date={task.dueDate} time={task.dueTime} today={today} closed={isClosed(workspace, task)} />;
+      return <DueLabel date={task.dueDate} time={task.dueTime} today={today} closed={isClosed(workspace, task)} repeats={task.repeat !== null} />;
     case "start":
       return task.startDate && <span className="whitespace-nowrap">From {formatDue(task.startDate, today)}</span>;
     case "steps": {

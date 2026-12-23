@@ -63,7 +63,11 @@ function demo(world: World) {
   make.step(solder, "Order the regulator", true);
   make.step(solder, "Check the polarity", false);
   make.task(reading, "The Design of Everyday Things");
-  make.task(chores, "Water the plants", 0, { dueDate: day(2), dueTime: "18:00" });
+  make.task(chores, "Water the plants", 0, {
+    dueDate: day(2),
+    dueTime: "18:00",
+    repeat: { rule: { every: "day", interval: 3 }, date: day(2) },
+  });
 
   const text = (id: string) => world.texts[id] ?? { body: "", updatedAt: "", versions: [] };
   const link = (to: { id: string; title: string }) => `[[${world.details[to.id] ? "task" : "doc"}:${to.id}|${to.title}]]`;
@@ -155,6 +159,7 @@ function stress(world: World) {
         dueDate: i % 4 === 3 ? null : day((i % 30) - 6),
         dueTime: i % 8 === 0 ? "17:30" : null,
         estimateMinutes: i % 6 === 0 ? 95 : null,
+        repeat: i % 28 === 0 ? { rule: { every: "week", interval: 2, days: [0, 1, 2, 3, 4, 5] }, date: day((i % 30) - 6) } : null,
         tags: i % 7 === 0 ? tags : i % 2 ? tags.slice(2, 3) : [],
         fields: {
           ...(i % 3 === 0 && { [kinds.id]: kinds.options.slice(0, 1 + (i % 4)).map((option) => option.id) }),

@@ -10,6 +10,7 @@ pub(crate) mod links;
 mod order;
 mod places;
 mod read;
+mod repeat;
 mod search;
 mod statuses;
 mod tags;

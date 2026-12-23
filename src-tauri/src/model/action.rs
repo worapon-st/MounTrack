@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::{
-    DocEdit, FieldType, FieldValue, ItemKind, ItemRef, Layout, Priority, StatusCategory, Structure, Task,
-    ViewConfig,
+    DocEdit, FieldType, FieldValue, ItemKind, ItemRef, Layout, Priority, RepeatRule, StatusCategory,
+    Structure, Task, ViewConfig,
 };
 
 /// Everything that can change my data. One action is one step for Undo.
@@ -145,6 +145,8 @@ pub enum TaskEdit {
     Due(Option<String>),
     DueTime(Option<String>),
     Estimate(Option<u32>),
+    /// Without a due date the task gets the first day of the rule.
+    Repeat(Option<RepeatRule>),
     /// By name. A new name makes a new tag.
     AddTag(String),
     /// By id.

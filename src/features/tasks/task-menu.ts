@@ -1,4 +1,4 @@
-import { AppWindow, CalendarDays, CircleDot, FolderInput, Hash, PanelRight, Pencil, SignalHigh, Trash2 } from "lucide-react";
+import { AppWindow, CalendarDays, CircleDot, FolderInput, Hash, PanelRight, Pencil, Repeat, SignalHigh, Trash2 } from "lucide-react";
 import type { MenuItem } from "@/components/ui/menu";
 import { deleteItems } from "@/features/places/delete-items";
 import { favouriteItem } from "@/features/places/place-menu";
@@ -31,6 +31,7 @@ export function taskMenu(shell: Shell, { ids, openPanel, openTab, rename }: Task
     { label: "Status", icon: CircleDot, keys: ["S"], onSelect: pick("status") },
     { label: "Priority", icon: SignalHigh, keys: ["P"], onSelect: pick("priority") },
     { label: "Due date", icon: CalendarDays, keys: ["D"], onSelect: pick("due") },
+    { label: "Repeat", icon: Repeat, keys: ["R"], onSelect: pick("repeat") },
     { label: "Tags", icon: Hash, keys: ["T"], onSelect: pick("tags") },
     { label: "Move to another list", icon: FolderInput, keys: ["M"], onSelect: pick("list") },
     "separator",

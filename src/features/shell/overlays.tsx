@@ -16,6 +16,7 @@ const propertyNames: Record<Property, string> = {
   priority: "Priority",
   start: "Start date",
   due: "Due date",
+  repeat: "Repeat",
   estimate: "Time estimate",
   tags: "Tags",
   list: "Move to a list",

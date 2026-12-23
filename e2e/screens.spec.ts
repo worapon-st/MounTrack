@@ -41,6 +41,7 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "filter", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "f"), await page.keyboard.type("prio"), await press(page, "Enter")) },
   { name: "display", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await page.getByRole("button", { name: "Display" }).click()) },
   { name: "due-date", scenario: "demo", open: async (page) => (await openPlace(page, "ProjTracker", "3"), await press(page, "j", "d")) },
+  { name: "repeat", scenario: "demo", open: async (page) => (await openPlace(page, "Chores", "3"), await press(page, "j", "r")) },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
   { name: "trash", scenario: "demo", open: deleteSome },

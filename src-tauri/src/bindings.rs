@@ -51,6 +51,8 @@ fn render() -> String {
         model::SearchHit,
         model::Exported,
         model::Structure,
+        model::RepeatRule,
+        model::Repeat,
         model::Task,
         model::ChecklistItem,
         model::TaskDetail,

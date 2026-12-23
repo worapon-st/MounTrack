@@ -2,11 +2,13 @@ pub mod backup;
 #[cfg(test)]
 mod bindings;
 mod commands;
+pub mod day;
 pub mod db;
 pub mod error;
 pub mod export;
 pub mod model;
 pub mod paths;
+pub mod recurrence;
 pub mod service;
 pub mod sort_key;
 

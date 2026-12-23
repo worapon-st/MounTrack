@@ -1,3 +1,5 @@
+import { todayKey } from "@/lib/calendar";
+import { firstDay } from "@/lib/recurrence";
 import type { Action, DocEdit, ItemKind, ProjectEdit, Status, Structure, Task, TaskEdit } from "./types.gen";
 
 export interface Data {
@@ -131,9 +133,11 @@ function editTasks({ structure, tasks }: Data, ids: string[], edits: TaskEdit[])
   const wanted = new Set(ids);
   const changed = new Map<string, Task>();
   const statuses = new Map(structure.statuses.map((status) => [status.id, status]));
+  // The rule needs the due date, so it comes last.
+  const inOrder = [...edits].sort((a, b) => Number(a.set === "repeat") - Number(b.set === "repeat"));
 
   for (const task of tasks) {
-    if (wanted.has(task.id)) changed.set(task.id, edits.reduce((now, edit) => editTask(structure, statuses, now, edit), task));
+    if (wanted.has(task.id)) changed.set(task.id, inOrder.reduce((now, edit) => editTask(structure, statuses, now, edit), task));
   }
   const after = edits.find((edit) => edit.set === "after");
   if (after) {
@@ -179,11 +183,18 @@ function editTask(
     case "start":
       return { ...task, startDate: edit.to };
     case "due":
-      return { ...task, dueDate: edit.to, dueTime: edit.to ? task.dueTime : null };
+      return { ...task, dueDate: edit.to, dueTime: edit.to ? task.dueTime : null, repeat: edit.to ? task.repeat : null };
     case "dueTime":
       return { ...task, dueTime: edit.to };
     case "estimate":
       return { ...task, estimateMinutes: edit.to };
+    case "repeat": {
+      const rule = edit.to;
+      if (!rule) return { ...task, repeat: null };
+      if (JSON.stringify(rule) === JSON.stringify(task.repeat?.rule)) return task;
+      const date = task.dueDate ?? firstDay(rule, todayKey());
+      return date ? { ...task, dueDate: date, repeat: { rule, date } } : task;
+    }
     case "addTag":
       return { ...task, tags: addTag(structure, task.tags, edit.to) };
     case "removeTag":

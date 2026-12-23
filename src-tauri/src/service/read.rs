@@ -10,7 +10,7 @@ use super::{docs, statuses};
 use crate::error::{AppError, Result};
 use crate::model::{
     ChangeLine, ChecklistItem, Field, FieldOption, FieldType, FieldValue, Folder, ItemKind, ItemRef, List,
-    NewStatus, Project, Resource, SavedView, Space, Structure, Tag, Task, TaskDetail,
+    NewStatus, Project, Repeat, Resource, SavedView, Space, Structure, Tag, Task, TaskDetail,
 };
 
 pub fn structure(conn: &Connection) -> Result<Structure> {
@@ -186,6 +186,14 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
         checklists.insert(task, counts);
     }
 
+    let mut repeats: HashMap<String, Repeat> = HashMap::new();
+    let mut query =
+        conn.prepare_cached(&format!("SELECT task_id, rule, date FROM recurrence {}", some("task_id")))?;
+    for row in query.query_map([&ids], |row| Ok((row.get(0)?, row.get::<_, String>(1)?, row.get(2)?)))? {
+        let (task, rule, date) = row?;
+        repeats.insert(task, Repeat { rule: serde_json::from_str(&rule)?, date });
+    }
+
     let mut query = conn.prepare_cached(&format!(
         "SELECT id, list_id, parent_id, title, status_id, priority, start_date, due_date, due_time, estimate_minutes,
                 sort_key, created_at, updated_at
@@ -208,6 +216,7 @@ pub fn tasks(conn: &Connection, only: Option<&BTreeSet<String>>) -> Result<Vec<T
             sort_key: row.get(10)?,
             created_at: row.get(11)?,
             updated_at: row.get(12)?,
+            repeat: repeats.remove(&id),
             tags: tags.remove(&id).unwrap_or_default(),
             fields: fields.remove(&id).unwrap_or_default(),
             checklist_done,
@@ -249,7 +258,7 @@ pub fn changes(conn: &Connection, item: &ItemRef) -> Result<Vec<ChangeLine>> {
          LEFT JOIN status ON a.action = 'update' AND status.id = json_extract(a.after, '$.status_id')
          WHERE {within} AND mode != 'undo'
            AND NOT EXISTS (SELECT 1 FROM activity AS later WHERE later.reverts = a.change_id)
-           AND NOT (a.action = 'update' AND (SELECT count(*) FROM json_each(a.after) WHERE key != 'sort_key') = 0)
+           AND NOT (a.action = 'update' AND (SELECT count(*) FROM json_each(a.after) WHERE key NOT IN ('sort_key', 'repeatNext')) = 0)
          ORDER BY seq DESC LIMIT 10"
     ))?;
     let lines = query.query_map([&item.id], |row| {

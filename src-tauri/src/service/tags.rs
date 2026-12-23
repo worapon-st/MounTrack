@@ -50,7 +50,7 @@ pub(super) fn remove(change: &Change, item: &ItemRef, tag: &str) -> Result<()> {
     set(change, item, &tags)
 }
 
-fn of(change: &Change, item: &ItemRef) -> Result<Vec<String>> {
+pub(super) fn of(change: &Change, item: &ItemRef) -> Result<Vec<String>> {
     change.text(item.kind, &item.id, "id")?;
     let sql = "SELECT tag_id FROM item_tag WHERE item_kind = ? AND item_id = ? ORDER BY tag_id";
     let mut query = change.tx.prepare_cached(sql)?;

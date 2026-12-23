@@ -18,6 +18,7 @@ fn steps() -> Vec<M<'static>> {
         M::up(include_str!("../migrations/001_foundation.sql")),
         M::up_with_hook(include_str!("../migrations/002_tasks.sql"), first_statuses),
         M::up(include_str!("../migrations/003_docs.sql")),
+        M::up(include_str!("../migrations/004_recurrence.sql")),
     ]
 }
 

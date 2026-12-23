@@ -8,6 +8,7 @@ mod docs;
 mod fields;
 mod places;
 mod random;
+mod recurrence;
 mod statuses;
 mod tasks;
 mod trash;

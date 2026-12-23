@@ -59,9 +59,19 @@ fn value(dice: &mut Dice, field: &Field) -> Option<FieldValue> {
     })
 }
 
+fn rule(dice: &mut Dice) -> RepeatRule {
+    let interval = 1 + dice.roll(3) as u32;
+    match dice.roll(4) {
+        0 => RepeatRule::Day { interval },
+        1 => RepeatRule::Week { interval, days: vec![dice.roll(7) as u8, dice.roll(7) as u8] },
+        2 => RepeatRule::Month { interval, day: 1 + dice.roll(31) as u8 },
+        _ => RepeatRule::Year { interval, month: 1 + dice.roll(12) as u8, day: 1 + dice.roll(28) as u8 },
+    }
+}
+
 fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<TaskEdit> {
     let ids: Vec<String> = tasks.iter().map(|t| t.id.clone()).collect();
-    Some(match dice.roll(14) {
+    Some(match dice.roll(16) {
         0 => TaskEdit::Title(format!("Title {}", dice.roll(999))),
         1 => TaskEdit::Description(format!("Text {}", dice.roll(999))),
         2 => TaskEdit::Status(dice.pick(&structure.statuses)?.id.clone()),
@@ -78,6 +88,8 @@ fn task_edit(dice: &mut Dice, tasks: &[Task], structure: &Structure) -> Option<T
             let field = dice.pick(&structure.fields)?;
             TaskEdit::Field { id: field.id.clone(), value: value(dice, field) }
         }
+        13 => TaskEdit::Repeat((dice.roll(4) > 0).then(|| rule(dice))),
+        14 => TaskEdit::Category(StatusCategory::Done),
         _ => TaskEdit::After(dice.maybe(&ids)),
     })
 }
@@ -252,6 +264,7 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("item_tag", "item_id || tag_id"),
         ("field_value", "task_id || field_id"),
         ("field_choice", "task_id || option_id"),
+        ("recurrence", "task_id"),
     ];
     let mut rows = BTreeMap::new();
     for (table, key) in tables {
@@ -373,7 +386,7 @@ fn same(now: &BTreeMap<String, String>, then: &BTreeMap<String, String>, when: &
     }
     for (key, row) in now {
         let known = then.contains_key(key);
-        let link = ["item_tag", "field_value", "field_choice", "link", "search"]
+        let link = ["item_tag", "field_value", "field_choice", "recurrence", "link", "search"]
             .iter()
             .any(|table| key.starts_with(table));
         assert!(
