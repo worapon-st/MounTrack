@@ -49,6 +49,7 @@ try {
   const { page, close } = await app.launch("speed");
   await prepare(page);
   await measureViews(page);
+  await measureWriting(page);
   await measureEdits(page);
   await measureDrag(page);
   await measureDates(page);
@@ -144,6 +145,50 @@ async function measureViews(page) {
     await window.until(() => window.title() === "Trash");
     return window.timed(() => window.go("Today"), () => document.querySelector("[role=row][data-task]"));
   })));
+}
+
+/** Among 300 notes, and on a task with 100 comments and as many changes. */
+async function measureWriting(page) {
+  await show(page, "Backlog", "Digit3");
+  await page.evaluate(async () => {
+    const write = (action) => window.__TAURI_INTERNALS__.invoke("write", { action });
+    window.task = document.querySelector("[role=row][data-task]").dataset.task;
+    for (let i = 0; i < 300; i++) await write({ kind: "createMessage", body: `Note ${i} about **the engine** #note${i % 9}` });
+    for (let i = 0; i < 100; i++) {
+      await write({ kind: "addComment", taskId: window.task, body: `Comment ${i}, see https://example.com` });
+      await write({ kind: "editTasks", ids: [window.task], edits: [{ set: "estimate", to: i + 1 }] });
+    }
+    /** Types into a field at once and presses Enter. */
+    window.send = (field, text) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      setTimeout(() => field.dispatchEvent(new KeyboardEvent("keydown", { code: "Enter", key: "Enter", bubbles: true, cancelable: true })));
+    };
+  });
+  note("Open Chat", OPEN, await times(6, () => page.evaluate(async () => {
+    window.go("Trash");
+    await window.until(() => window.title() === "Trash");
+    return window.timed(() => window.go("Chat"), () => document.querySelector("[data-note]"));
+  })));
+  const wrote = (rows, label) => page.evaluate(([rows, label]) => {
+    const text = `Written at ${performance.now()}`;
+    return window.timed(
+      () => window.send(document.querySelector(`textarea[aria-label="${label}"]`), text),
+      () => [...document.querySelectorAll(rows)].at(-1)?.textContent.includes(text),
+    );
+  }, [rows, label]);
+  note("Keep a note", EDIT, await times(8, () => wrote("[data-note]", "Write a note to yourself")));
+
+  await show(page, "Backlog", "Digit3");
+  note("Open a task with its activity", OPEN, await times(6, () => page.evaluate(async () => {
+    window.press("Escape", "Escape");
+    await window.until(() => !document.querySelector("section[aria-label=Activity]"));
+    const row = document.querySelector(`[data-task="${window.task}"]`);
+    row.focus();
+    return window.timed(() => window.press("Enter", "Enter"), () => document.querySelector("[data-comment]"));
+  })));
+  note("Write a comment", EDIT, await times(8, () => wrote("[data-comment]", "Write a comment")));
+  await page.evaluate(() => window.press("Escape", "Escape"));
 }
 
 async function measureEdits(page) {

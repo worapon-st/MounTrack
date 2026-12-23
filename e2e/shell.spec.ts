@@ -137,7 +137,7 @@ test("focus survives going from Find to another dialog and back out", async ({ p
 test("shows every action before a long list of spaces", async ({ page }) => {
   await page.goto(start("stress"));
   await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByRole("option").first()).toContainText("Create task");
+  await expect(page.getByRole("option").first()).toContainText("Write a note or a task");
   await page.keyboard.type("สำรอง");
   await expect(page.getByRole("option").first()).toContainText("เขียนคู่มือการสำรองข้อมูล");
 });
