@@ -70,6 +70,9 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "chat-many", scenario: "notes", open: openChat },
   { name: "chat-menu", scenario: "demo", open: async (page) => (await openChat(page), await page.locator("[data-note]").nth(1).click({ button: "right" })) },
   { name: "chat-to-task", scenario: "demo", open: async (page) => (await openChat(page), await page.locator("[data-note]").nth(1).press("t")) },
+  { name: "capture-task", scenario: "demo", open: (page) => capture(page, "Buy a backup SSD before 31 Dec 5pm !high #home") },
+  { name: "capture-note", scenario: "demo", open: (page) => capture(page, "ไอเดีย: ทำหน้าสรุปงานที่เสร็จในแต่ละสัปดาห์ #ux") },
+  { name: "capture-stress", scenario: "stress", width: 1024, open: (page) => capture(page, "ส่งรายงานการย้ายห้องทำงานเก่าไปยังอาคารใหม่ รวมถึงระบบไฟฟ้า โต๊ะช่าง และรายชื่อคนที่ถือกุญแจ ทุกวันศุกร์ ด่วน #สวนหลังบ้าน #a-very-long-tag-name-that-does-not-want-to-end") },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
   { name: "trash", scenario: "demo", open: deleteSome },
@@ -96,6 +99,10 @@ async function choose(page: Page, text: string) {
 }
 async function openChat(page: Page) {
   await page.getByRole("button", { name: "Chat", exact: true }).click();
+}
+async function capture(page: Page, text: string) {
+  await page.keyboard.press("n");
+  await page.getByRole("textbox", { name: "Write a note or a task" }).fill(text);
 }
 async function openTime(page: Page) {
   await page.keyboard.press("Control+KeyK");

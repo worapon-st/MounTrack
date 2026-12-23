@@ -8,7 +8,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { EmptyState } from "@/components/ui/state";
 import { useShown } from "@/components/ui/use-shown";
-import { noteLine } from "@/features/chat/note-task";
+import { noteLine } from "@/features/chat/note-line";
 import { showNote } from "@/features/chat/show-note";
 import { messagesQuery } from "@/features/data/queries";
 import { docsAround, isClosed, pathOf } from "@/features/data/workspace";

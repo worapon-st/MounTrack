@@ -27,6 +27,7 @@ import {
   PanelLeft,
   PanelRight,
   Pencil,
+  PencilLine,
   Plus,
   Redo2,
   Repeat,
@@ -41,6 +42,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { goToCapture } from "@/features/capture/today-capture";
 import { newDoc } from "@/features/docs/doc-menu";
 import { deleteItems } from "@/features/places/delete-items";
 import { projectViews } from "@/features/project/views";
@@ -161,6 +163,7 @@ function createCommands(shell: Shell): AppCommand[] {
   };
   const create = { group: "Create", icon: Plus } as const;
   return [
+    { ...create, id: "capture", title: "Write a note or a task", icon: PencilLine, shortcuts: [key("KeyN")], run: () => goToCapture(shell) },
     {
       ...create,
       id: "new-task",

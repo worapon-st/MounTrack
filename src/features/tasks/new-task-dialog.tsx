@@ -10,9 +10,9 @@ import { TextArea } from "@/components/ui/text-area";
 import { toast } from "@/components/ui/toast";
 import { useShell } from "@/features/shell/shell-context";
 import { TargetIcon } from "@/features/tabs/targets";
-import { formatDue } from "@/lib/calendar";
 import { useToday } from "@/lib/use-today";
 import { ChipPicker } from "./chip";
+import { DueLabel } from "./due-label";
 import { priorityNames } from "./names";
 import { ListOptions, PriorityOptions, StatusOptions, TagOptions } from "./options";
 import { StatusMark } from "./status-mark";
@@ -20,7 +20,6 @@ import { StatusMark } from "./status-mark";
 type NewTaskDialogProps = {
   listId: string | null;
   title?: string | undefined;
-  description?: string | undefined;
   /** The note that becomes this task. */
   message?: string | undefined;
   /** What the task starts with, such as the status of the column it was added in. */
@@ -31,15 +30,17 @@ type NewTaskDialogProps = {
 const find = <K extends TaskEdit["set"]>(edits: TaskEdit[], set: K) =>
   edits.find((edit) => edit.set === set)?.to as Extract<TaskEdit, { set: K }>["to"] | undefined;
 
-export function NewTaskDialog({ listId, title: typed = "", description: text = "", message, edits = [], onClose }: NewTaskDialogProps) {
+export function NewTaskDialog({ listId, title: typed = "", message, edits = [], onClose }: NewTaskDialogProps) {
   const { workspace, write, open } = useShell();
   const today = useToday();
   const [list, setList] = useState(listId ?? workspace.structure.lists[0]?.id ?? "");
   const [title, setTitle] = useState(typed);
-  const [description, setDescription] = useState(text);
+  const [description, setDescription] = useState(find(edits, "description") ?? "");
   const [statusId, setStatus] = useState<string | null>(find(edits, "status") ?? null);
   const [priority, setPriority] = useState<Priority>(find(edits, "priority") ?? "none");
   const [due, setDue] = useState<string | null>(find(edits, "due") ?? null);
+  const [time, setTime] = useState<string | null>(find(edits, "dueTime") ?? null);
+  const repeat = find(edits, "repeat") ?? null;
   const [tags, setTags] = useState(() => edits.flatMap((edit) => (edit.set === "addTag" ? [edit.to] : [])));
   const [error, setError] = useState<string>();
 
@@ -54,6 +55,8 @@ export function NewTaskDialog({ listId, title: typed = "", description: text = "
         ...(status ? [{ set: "status", to: status.id } as const] : []),
         { set: "priority", to: priority },
         { set: "due", to: due },
+        ...(due && time ? [{ set: "dueTime", to: time } as const] : []),
+        ...(due && repeat ? [{ set: "repeat", to: repeat } as const] : []),
         ...(description ? [{ set: "description", to: description } as const] : []),
         ...tags.map((name) => ({ set: "addTag", to: name }) as const),
       ];
@@ -153,10 +156,10 @@ export function NewTaskDialog({ listId, title: typed = "", description: text = "
           <ChipPicker
             label="Due date"
             empty={due === null}
-            picker={(close) => <DatePicker label="Due date" value={due} onChange={(to) => (setDue(to), close())} />}
+            picker={(close) => <DatePicker label="Due date" value={due} time={time} onChange={(to) => (setDue(to), close())} onTimeChange={setTime} />}
           >
             <CalendarDays aria-hidden />
-            {due ? formatDue(due, today) : "Due date"}
+            {due ? <DueLabel date={due} time={time} today={today} closed={false} icon={false} repeats={repeat !== null} /> : "Due date"}
           </ChipPicker>
           <ChipPicker
             label="Tags"

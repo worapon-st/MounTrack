@@ -6,14 +6,16 @@ import { LightText } from "@/components/ui/light-text";
 import { ContextMenu, Menu, type MenuItem } from "@/components/ui/menu";
 import { toast } from "@/components/ui/toast";
 import { isClosed } from "@/features/data/workspace";
+import { editsOf, read } from "@/features/capture/read";
 import { PickDoc } from "@/features/docs/pick-doc";
 import { useShell } from "@/features/shell/shell-context";
 import { labelOf, TargetIcon, type ItemTarget } from "@/features/tabs/targets";
 import { complain, openLink } from "@/features/task/use-changes";
+import { dayOf } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import { formatMoment, formatTime } from "@/lib/date";
 import { EditNote } from "./edit-note";
-import { noteLine, taskFrom } from "./note-task";
+import { noteLine } from "./note-line";
 
 type NoteProps = { note: Message; /** The one the Tab key goes to. */ reachable: boolean; onFocus: () => void };
 
@@ -26,7 +28,11 @@ export function Note({ note, reachable, onFocus }: NoteProps) {
   const task = workspace.task.get(note.taskId ?? "");
   const doc = workspace.doc.get(note.docId ?? "");
 
-  const toTask = () => setOverlay({ kind: "newTask", listId: null, message: note.id, ...taskFrom(note.body) });
+  const toTask = () => {
+    // “Tomorrow” is the day after the note was written.
+    const { title, ...reading } = read(note.body, dayOf(note.createdAt), { kind: "task" });
+    setOverlay({ kind: "newTask", listId: null, message: note.id, title, edits: editsOf(reading) });
+  };
   const remove = () => {
     run({ kind: "delete", items: [{ kind: "message", id: note.id }] });
     toast({ message: "Moved the note to the Trash.", action: { label: "Undo", onSelect: undo } });

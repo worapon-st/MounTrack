@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/state";
 import { useShown } from "@/components/ui/use-shown";
+import { TodayCapture } from "@/features/capture/today-capture";
 import { useViewKeys } from "@/features/shortcuts/view-keys";
 import { useShell } from "@/features/shell/shell-context";
 import { TaskPanel } from "@/features/task/task-panel";
@@ -34,12 +35,13 @@ export function TodayPage() {
     <>
       <main className="@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto px-9 pt-6 pb-22">
-          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-7">
+          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-5">
             <h1 className="text-task">{formatLongDay(toDate(today))}</h1>
             <span className="-mr-2.5">
               <BackedUp />
             </span>
           </header>
+          <TodayCapture />
           <div className="grid max-w-300 grid-cols-1 gap-x-12 gap-y-10 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
             <div ref={content} className="min-w-0">
               {all.length === 0 ? (
