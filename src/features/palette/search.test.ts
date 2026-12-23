@@ -14,7 +14,7 @@ const commands = [command("doc", "Create doc"), command("off", "Create nothing",
 const shown = (query: string, hits: SearchHit[] = []) =>
   search(workspace, commands, query, hits)
     .filter(({ entries }) => entries.length > 0)
-    .map(({ heading, entries }) => [heading, ...entries.map((entry) => (entry.kind === "command" ? entry.command.title : entry.title))]);
+    .map(({ heading, entries }) => [heading, ...entries.map((entry) => (entry.kind === "command" ? entry.command.title : entry.kind === "note" ? entry.text : entry.title))]);
 const hit = (kind: "doc" | "task", title: string, text: string): SearchHit => {
   const found = kind === "doc" ? structure.docs.find((doc) => doc.title === title) : tasks.find((task) => task.title === title);
   return { item: { kind, id: found?.id ?? "" }, title, text };

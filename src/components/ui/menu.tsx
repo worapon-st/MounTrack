@@ -43,11 +43,12 @@ export function Menu({ trigger, items, label, align = "end" }: { trigger: ReactE
 }
 
 /** Opens on a right click, or on the menu key while something inside `children` has focus. */
-export function ContextMenu({ items, children }: { items: MenuItem[]; children: ReactElement }) {
+/** Turned off, the right mouse button does what it does elsewhere. */
+export function ContextMenu({ items, disabled = false, children }: { items: MenuItem[]; disabled?: boolean; children: ReactElement }) {
   const { choose, onCloseAutoFocus } = useChoice();
   return (
     <RadixContext.Root modal={false}>
-      <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
+      <RadixContext.Trigger asChild disabled={disabled}>{children}</RadixContext.Trigger>
       <RadixContext.Portal>
         <RadixContext.Content
           collisionPadding={8}

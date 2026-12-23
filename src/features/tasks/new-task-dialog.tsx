@@ -20,6 +20,9 @@ import { StatusMark } from "./status-mark";
 type NewTaskDialogProps = {
   listId: string | null;
   title?: string | undefined;
+  description?: string | undefined;
+  /** The note that becomes this task. */
+  message?: string | undefined;
   /** What the task starts with, such as the status of the column it was added in. */
   edits?: TaskEdit[] | undefined;
   onClose: () => void;
@@ -28,38 +31,38 @@ type NewTaskDialogProps = {
 const find = <K extends TaskEdit["set"]>(edits: TaskEdit[], set: K) =>
   edits.find((edit) => edit.set === set)?.to as Extract<TaskEdit, { set: K }>["to"] | undefined;
 
-export function NewTaskDialog({ listId, title: typed = "", edits = [], onClose }: NewTaskDialogProps) {
+export function NewTaskDialog({ listId, title: typed = "", description: text = "", message, edits = [], onClose }: NewTaskDialogProps) {
   const { workspace, write, open } = useShell();
   const today = useToday();
   const [list, setList] = useState(listId ?? workspace.structure.lists[0]?.id ?? "");
   const [title, setTitle] = useState(typed);
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(text);
   const [statusId, setStatus] = useState<string | null>(find(edits, "status") ?? null);
   const [priority, setPriority] = useState<Priority>(find(edits, "priority") ?? "none");
   const [due, setDue] = useState<string | null>(find(edits, "due") ?? null);
-  const [tags, setTags] = useState<string[]>([]);
+  const [tags, setTags] = useState(() => edits.flatMap((edit) => (edit.set === "addTag" ? [edit.to] : [])));
   const [error, setError] = useState<string>();
 
   const statuses = workspace.statusesOf(list);
   const status = statuses.find((candidate) => candidate.id === statusId) ?? statuses[0];
-  const tagIds = workspace.structure.tags.filter((tag) => tags.includes(tag.name)).map((tag) => tag.id);
+  const same = (a: string, b: string | undefined) => a.toLowerCase() === b?.toLowerCase();
+  const tagIds = workspace.structure.tags.filter((tag) => tags.some((name) => same(name, tag.name))).map((tag) => tag.id);
 
   async function create(another: boolean) {
     try {
-      const { id } = await write({
-        kind: "createTask",
-        listId: list,
-        parentId: null,
-        title,
-        edits: [
-          ...(status ? [{ set: "status", to: status.id } as const] : []),
-          { set: "priority", to: priority },
-          { set: "due", to: due },
-          ...(description ? [{ set: "description", to: description } as const] : []),
-          ...tags.map((name) => ({ set: "addTag", to: name }) as const),
-        ],
-      });
-      if (another) {
+      const chosen: TaskEdit[] = [
+        ...(status ? [{ set: "status", to: status.id } as const] : []),
+        { set: "priority", to: priority },
+        { set: "due", to: due },
+        ...(description ? [{ set: "description", to: description } as const] : []),
+        ...tags.map((name) => ({ set: "addTag", to: name }) as const),
+      ];
+      const { id } = await write(
+        message
+          ? { kind: "messageToTask", id: message, listId: list, title, edits: chosen }
+          : { kind: "createTask", listId: list, parentId: null, title, edits: chosen },
+      );
+      if (another && !message) {
         setTitle("");
         setDescription("");
         return;
@@ -162,8 +165,8 @@ export function NewTaskDialog({ listId, title: typed = "", edits = [], onClose }
               <TagOptions
                 workspace={workspace}
                 value={tagIds}
-                onAdd={(name) => setTags((now) => (now.includes(name) ? now : [...now, name]))}
-                onRemove={(id) => setTags((now) => now.filter((name) => name !== workspace.tag.get(id)?.name))}
+                onAdd={(name) => setTags((now) => (now.some((other) => same(other, name)) ? now : [...now, name]))}
+                onRemove={(id) => setTags((now) => now.filter((name) => !same(name, workspace.tag.get(id)?.name)))}
               />
             }
           >
@@ -173,7 +176,13 @@ export function NewTaskDialog({ listId, title: typed = "", edits = [], onClose }
         </div>
         <div className="flex items-center justify-between gap-3 pt-1">
           <p className="flex items-center gap-2 text-meta text-muted-foreground">
-            <Keys keys={["Ctrl", "Enter"]} /> creates it and starts another
+            {message ? (
+              "The note stays, with a link to the task."
+            ) : (
+              <>
+                <Keys keys={["Ctrl", "Enter"]} /> creates it and starts another
+              </>
+            )}
           </p>
           <div className="flex gap-2.5">
             <Button onClick={onClose}>Cancel</Button>

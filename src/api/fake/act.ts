@@ -3,6 +3,7 @@ import type { Action, AppError, DocEdit, ItemRef, LogAction, ProjectEdit, Struct
 import { nextId, nextKey, plainProject, type World } from "./build";
 import { refuseCircles } from "./circles";
 import { actOnDoc } from "./docs";
+import { actOnMessage, changed, firstLine, withNewTagName } from "./messages";
 import { finishRepeats } from "./repeat";
 import { actOnTime, stopHidden, withTime } from "./time";
 
@@ -249,8 +250,8 @@ function run(world: World, action: Action): Outcome {
     }
     case "rename": {
       const name = clean(action.name, `Give the ${action.item.kind} a name.`);
-      const next = predict(world, { ...action, name });
-      return { id: null, label: label(action.item.kind, name, "update"), world: { ...world, ...next } };
+      const from = action.item.kind === "tag" ? withNewTagName(world, action.item.id, name) : world;
+      return { id: null, label: label(action.item.kind, name, "update"), world: { ...from, ...predict(from, { ...action, name }) } };
     }
     case "delete": {
       const [first] = action.items;
@@ -259,6 +260,10 @@ function run(world: World, action: Action): Outcome {
         (now, step) => withSteps(now, taskOfStep(now, step.id), (all) => all.filter(({ id }) => id !== step.id)),
         world,
       );
+      if (first?.kind === "message") {
+        const messages = world.messages.filter(({ id }) => !action.items.some((item) => item.id === id));
+        return { id: null, label: label("message", nameOf(world, first), "delete", action.items.length), world: { ...world, messages } };
+      }
       return {
         id: null,
         label: label(first?.kind ?? "task", first ? nameOf(world, first) : "", "delete", action.items.length),
@@ -289,6 +294,23 @@ function run(world: World, action: Action): Outcome {
     case "appendToDoc": {
       const done = actOnDoc(withTags(world, action.kind === "editDoc" ? cleanTags(action.edits) : []), cleanDoc(action), refuse);
       return { id: done.id, label: label("doc", done.title, action.kind === "createDoc" ? "create" : "update"), world: done.world };
+    }
+    case "createMessage":
+    case "editMessage": {
+      const done = actOnMessage(world, action, refuse);
+      return { id: done.id, label: label("message", firstLine(done.body), action.kind === "createMessage" ? "create" : "update"), world: done.world };
+    }
+    case "messageToTask": {
+      const known = world.messages.find((message) => message.id === action.id)?.taskId;
+      if (tasks.some((task) => task.id === known)) refuse("This note already is a task.");
+      const { listId, title, edits } = action;
+      const made = act(world, { kind: "createTask", listId, parentId: null, title, edits });
+      return { ...made, world: changed(made.world, action.id, { taskId: made.id }) };
+    }
+    case "messageToDoc": {
+      const text = world.messages.find((message) => message.id === action.id)?.body ?? refuse("That item is no longer here. It may be in Trash.");
+      const added = act(world, { kind: "appendToDoc", id: action.docId, text });
+      return { ...added, world: changed(added.world, action.id, { docId: action.docId }) };
     }
     case "startTimer":
     case "stopTimer":
@@ -346,7 +368,8 @@ function withSteps(world: World, taskId: string, update: (steps: Steps) => Steps
   };
 }
 
-export function nameOf({ structure, tasks, details, time }: World, { kind, id }: ItemRef): string {
+export function nameOf({ structure, tasks, details, time, messages }: World, { kind, id }: ItemRef): string {
+  if (kind === "message") return firstLine(messages.find((message) => message.id === id)?.body ?? "");
   if (kind === "timeEntry") {
     const taskId = time.find((entry) => entry.id === id)?.taskId;
     return tasks.find((task) => task.id === taskId)?.title ?? "";
@@ -379,6 +402,8 @@ export function bringBack(world: World, from: World): World {
   }
   for (const key of ["spaces", "folders", "lists", "statuses", "fields", "docs"] as const) structure[key].sort(bySortKey);
   const all = { ...world, structure, tasks: merge(world.tasks, from.tasks), details: { ...from.details, ...world.details }, texts: { ...from.texts, ...world.texts } };
+  const messages = merge(world.messages, from.messages);
+  if (messages.length > world.messages.length) all.messages = messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   // A timer that was deleted comes back stopped.
   const ended = from.time.map((entry) => ({ ...entry, endedAt: entry.endedAt ?? new Date().toISOString() }));
   return withTime(all, merge(world.time, ended).sort((a, b) => b.startedAt.localeCompare(a.startedAt)));

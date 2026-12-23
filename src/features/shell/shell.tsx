@@ -4,6 +4,7 @@ import type { TabTarget } from "@/api";
 import { ErrorState, Loading } from "@/components/ui/state";
 import { Toaster } from "@/components/ui/toast";
 import { BackupList } from "@/features/backups/backup-list";
+import { ChatPage } from "@/features/chat/chat-page";
 import { ComponentsPage } from "@/features/components/components-page";
 import { structureQuery, tasksQuery } from "@/features/data/queries";
 import { buildWorkspace } from "@/features/data/workspace";
@@ -26,7 +27,6 @@ import { TodayPage } from "@/features/today/today-page";
 import { TimePage } from "@/features/time/time-page";
 import { TrashPage } from "@/features/trash/trash-page";
 import { Overlays } from "./overlays";
-import { PlannedPage } from "./planned-page";
 import { ShellContext, type Overlay, type Shell as ShellValue } from "./shell-context";
 import { Sidebar } from "./sidebar";
 import { useSaveBeforeClose } from "./use-save-before-close";
@@ -179,8 +179,8 @@ function View({ target }: { target: TabTarget }) {
       return <SettingsPage />;
     case "components":
       return <ComponentsPage />;
-    default:
-      return <PlannedPage kind={target.kind} />;
+    case "chat":
+      return <ChatPage />;
   }
 }
 

@@ -2,6 +2,7 @@ import { cutLinks } from "@/lib/links";
 import { predict } from "../predict";
 import type { Action, Backlink, DocVersion, ItemRef, Link, SearchHit } from "../types.gen";
 import { nextId, nextKey, type World } from "./build";
+import { notesOf } from "./messages";
 
 type DocAction = Extract<Action, { kind: "createDoc" | "editDoc" | "appendToDoc" }>;
 
@@ -60,12 +61,13 @@ export function linksIn(world: World): Link[] {
 
 export function backlinksTo(world: World, { id }: ItemRef): Backlink[] {
   const names = namesIn(world);
-  return sources(world)
+  const linked = sources(world)
     .filter(({ item, text }) => item.id !== id && text.includes(`:${id}|`))
-    .map(({ item, title, text }) => {
+    .map(({ item, title, text }): Backlink => {
       const line = text.split("\n").find((part) => part.includes(`:${id}|`)) ?? "";
       return { from: item, title, text: plain(readable(line, names)) };
     });
+  return [...linked, ...notesOf(world, id)];
 }
 
 const namesIn = (world: World) => new Map(sources(world).map(({ item, title }) => [item.id, title]));
@@ -92,7 +94,8 @@ export function searchIn(world: World, query: string): SearchHit[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const names = namesIn(world);
-  return sources(world)
+  const notes = world.messages.toReversed().map(({ id, body }): Source => ({ item: { kind: "message", id }, title: "", text: body }));
+  return [...sources(world), ...notes]
     .flatMap(({ item, title, text }) => {
       const body = readable(text, names);
       const [name, lower] = [title.toLowerCase(), body.toLowerCase()];

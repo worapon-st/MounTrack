@@ -44,7 +44,7 @@ pub struct DocVersion {
     pub body: String,
 }
 
-/// A task or doc whose text links here.
+/// A task or doc whose text links here, or a message that became this. A message has no title.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct Backlink {
     pub from: ItemRef,

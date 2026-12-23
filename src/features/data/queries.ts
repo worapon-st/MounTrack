@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { api, type ItemRef } from "@/api";
+import { api, type ItemRef, type MessageQuery } from "@/api";
 import { addDays, startOf } from "@/lib/calendar";
 
 // All tasks are kept in memory, so views open and filter without asking again.
@@ -26,6 +26,9 @@ export const timeQuery = (from: string, to: string) =>
     queryKey: ["time", from, to],
     queryFn: () => api.load.time(startOf(from).toISOString(), startOf(addDays(to, 1)).toISOString()),
   });
+
+export const messagesQuery = (wanted: MessageQuery) =>
+  queryOptions({ queryKey: ["messages", wanted.tag, wanted.including, wanted.limit], queryFn: () => api.load.messages(wanted) });
 
 /** The description, checklist and time of one task. */
 export function useTaskDetail(id: string) {

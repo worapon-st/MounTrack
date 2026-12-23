@@ -112,7 +112,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
         })
     };
     let anything = |dice: &mut Dice| -> Option<ItemRef> {
-        Some(match dice.roll(18) {
+        Some(match dice.roll(20) {
             0 => item(ItemKind::Space, &dice.pick(&structure.spaces)?.id),
             1 => item(ItemKind::Folder, &dice.pick(&structure.folders)?.id),
             2 | 3 => item(ItemKind::List, &dice.pick(&structure.lists)?.id),
@@ -120,6 +120,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             5 => item(ItemKind::Field, &dice.pick(&structure.fields)?.id),
             6 => item(ItemKind::FieldOption, &dice.pick(&dice_options(&structure))?.clone()),
             12 => item(ItemKind::TimeEntry, &dice.pick(&entries(app))?.clone()),
+            13 | 14 => item(ItemKind::Message, &dice.pick(&ids(app, "message"))?.clone()),
             7 => item(ItemKind::Resource, &dice.pick(&structure.resources)?.id),
             8 => item(ItemKind::Status, &dice.pick(&structure.statuses)?.id),
             9 => item(ItemKind::ChecklistItem, &dice.pick(&steps(app))?.clone()),
@@ -127,7 +128,7 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             _ => item(ItemKind::Task, &dice.pick(&tasks)?.id),
         })
     };
-    Some(match dice.roll(54) {
+    Some(match dice.roll(60) {
         0 => Action::CreateSpace { name: format!("Space {n}") },
         1 => Action::CreateFolder {
             space_id: dice.pick(&structure.spaces)?.id.clone(),
@@ -236,6 +237,21 @@ fn action(dice: &mut Dice, app: &App) -> Option<Action> {
             let ended_at = (!runs).then(|| format!("2026-01-29T09:{:02}:00Z", n % 60));
             Action::EditTime { id, started_at: "2026-01-29T08:00:00Z".into(), ended_at }
         }
+        54 | 55 => Action::CreateMessage { body: format!("Note {n} #Tag{}", n % 8) },
+        56 | 57 => Action::EditMessage {
+            id: dice.pick(&ids(app, "message"))?.clone(),
+            body: format!("Note {n} #Tag{} #Tag{}", n % 8, n % 5),
+        },
+        58 => Action::MessageToTask {
+            id: dice.pick(&ids(app, "message"))?.clone(),
+            list_id: dice.pick(&structure.lists)?.id.clone(),
+            title: format!("From a note {n}"),
+            edits: vec![TaskEdit::AddTag(format!("Tag{}", n % 8))],
+        },
+        59 => Action::MessageToDoc {
+            id: dice.pick(&ids(app, "message"))?.clone(),
+            doc_id: dice.pick(&structure.docs)?.id.clone(),
+        },
         25..=29 => {
             let parent = dice.pick(&tasks).filter(|_| n.is_multiple_of(4));
             let edits = (0..dice.roll(4)).filter_map(|_| task_edit(dice, &tasks, &structure)).collect();
@@ -288,6 +304,7 @@ fn dump(app: &App) -> BTreeMap<String, String> {
         ("field_option", "id"),
         ("resource", "id"),
         ("doc", "id"),
+        ("message", "id"),
         ("link", "source_id || target_id"),
         ("search", "(SELECT kind || id FROM search_item WHERE number = search.rowid)"),
         ("item_tag", "item_id || tag_id"),

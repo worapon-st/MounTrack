@@ -49,6 +49,7 @@ pub(super) struct Change<'a> {
     quiet: Cell<Option<ItemKind>>,
     tasks: RefCell<BTreeSet<String>>,
     docs: RefCell<BTreeSet<String>>,
+    messages: Cell<bool>,
     structure: Cell<bool>,
     reload: Cell<bool>,
 }
@@ -83,6 +84,7 @@ pub(super) fn revert(
         quiet: Cell::default(),
         tasks: RefCell::default(),
         docs: RefCell::default(),
+        messages: Cell::default(),
         structure: Cell::default(),
         reload: Cell::default(),
     };
@@ -107,6 +109,7 @@ pub(super) fn table(kind: ItemKind) -> &'static str {
         ItemKind::View => "saved_view",
         ItemKind::Doc => "doc",
         ItemKind::TimeEntry => "time_entry",
+        ItemKind::Message => "message",
     }
 }
 
@@ -301,6 +304,7 @@ impl Change<'_> {
                 self.tasks.borrow_mut().insert(time::task_of(self, id)?);
                 self.structure.set(true);
             }
+            ItemKind::Message => self.messages.set(true),
             // The text of a doc is loaded apart from the tree.
             ItemKind::Doc if action == LogAction::Update && changed("body") => {
                 self.docs.borrow_mut().insert(id.into());
@@ -386,7 +390,15 @@ impl Change<'_> {
         let removed = touched.iter().filter(|id| !shown.contains(id.as_str())).cloned().collect();
         let structure = self.structure.get().then(|| read::structure(self.tx)).transpose()?;
         let docs = self.docs.borrow().iter().cloned().collect();
-        Ok(Delta { id, structure, tasks, removed, docs, reload: self.reload.get() })
+        Ok(Delta {
+            id,
+            structure,
+            tasks,
+            removed,
+            docs,
+            messages: self.messages.get(),
+            reload: self.reload.get(),
+        })
     }
 }
 

@@ -124,6 +124,12 @@ CREATE TABLE link (
   describe(migrations, `Follow the tables in ${link(model)}. Never edit a migration that is already committed.`);
   describe(exporting, `Map IDs from ${link(model)} to file names, the way ${link(backup)} does it.`);
   describe(spec, `Summed up in ${link(journal)}.`);
+  // The notes in the picture of Chat.
+  const drive = make.task(chores, "Buy a backup SSD", 0, { dueDate: day(8) });
+  make.note("Sketched the graph with **three depths**. The rest of it is in [the guide](https://v2.tauri.app).", 1, "21:36", { docId: notes.id });
+  make.note("Idea: a weekly review page that lists everything finished this week #ux", 0, "00:01");
+  make.note("ซื้อ SSD สำรองข้อมูลก่อนสิ้นปี #home", 0, "00:02", { taskId: drive.id });
+  make.note("The migration test must use a copy of the database, never the real one:\n- [x] copy it\n- [ ] run `npm run seed` on the copy", 0, "00:03");
   world.structure.resources.push({
     id: "resource-1",
     item: { kind: "list", id: list.id },
@@ -190,12 +196,22 @@ function stress(world: World) {
       });
       if (i % 5 === 1) task.blockedBy = [previous];
       previous = task.id;
+      if (target === list) make.note(i % 7 === 0 ? `${LONG} #a-very-long-tag-name-that-does-not-want-to-end` : i % 5 === 0 ? `${THAI} #สวนหลังบ้าน` : `Note ${i + 1}`, 40 - i, "09:14", i % 4 === 0 ? { taskId: task.id } : {});
       if (i % 7 === 0) {
         for (let n = 1; n <= 12; n++) make.task(target, n % 3 ? `Subtask ${n}` : LONG, n % 4, { parentId: task.id });
         for (let n = 1; n <= 9; n++) make.step(task, n % 4 ? `Step ${n}` : THAI, n % 2 === 0);
       }
     }
   }
+}
+
+/** More notes than are shown at first. */
+function notes(world: World) {
+  demo(world);
+  const make = builder(world);
+  world.messages = [];
+  for (let i = 1; i <= 260; i++) make.note(i % 9 === 0 ? `${LONG} ${i} #ux` : i % 5 === 0 ? `${THAI} ${i}` : i === 1 ? "The very first one" : `Note ${i}`, Math.floor((260 - i) / 20), `${String(8 + (i % 12)).padStart(2, "0")}:14`);
+  world.messages.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** One doc with everything the editor knows, and a long title. */
@@ -220,6 +236,7 @@ const scenarios: Record<string, Scenario> = {
   demo: { world: demo },
   views: { world: views },
   writing: { world: writing },
+  notes: { world: notes },
   stress: { world: stress },
   slow: { world: demo, delay: 900 },
   broken: { world: demo, failLoad: true },

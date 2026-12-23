@@ -18,7 +18,7 @@ problem: string | null,
  */
 backups: Array<Backup>, };
 
-export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc" | "timeEntry";
+export type ItemKind = "space" | "folder" | "list" | "status" | "task" | "checklistItem" | "tag" | "field" | "fieldOption" | "resource" | "view" | "doc" | "timeEntry" | "message";
 
 export type ItemRef = { kind: ItemKind, id: string, };
 
@@ -102,6 +102,44 @@ export type SearchHit = { item: ItemRef, title: string,
  */
 text: string, };
 
+export type Message = { id: string, 
+/**
+ * Markdown, with the `#tags` where I wrote them.
+ */
+body: string, 
+/**
+ * Tag ids.
+ */
+tags: Array<string>, 
+/**
+ * The task it became. It can be in Trash.
+ */
+taskId: string | null, 
+/**
+ * The doc it was added to. It can be in Trash.
+ */
+docId: string | null, createdAt: string, };
+
+export type MessageQuery = { limit: number, 
+/**
+ * Only those with this tag, by id.
+ */
+tag: string | null, 
+/**
+ * As many more as it takes to include this one.
+ */
+including: string | null, };
+
+export type Messages = { 
+/**
+ * The oldest first, as they are read.
+ */
+messages: Array<Message>, 
+/**
+ * There are older ones.
+ */
+earlier: boolean, };
+
 export type Exported = { folder: string, docs: number, tasks: number, };
 
 export type Structure = { spaces: Array<Space>, folders: Array<Folder>, lists: Array<List>, statuses: Array<Status>, tags: Array<Tag>, fields: Array<Field>, resources: Array<Resource>, views: Array<SavedView>, docs: Array<Doc>, 
@@ -169,7 +207,7 @@ export type TaskEdit = { "set": "title", "to": string } | { "set": "description"
 
 export type ProjectEdit = { "set": "summary", "to": string } | { "set": "description", "to": string } | { "set": "status", "to": StatusCategory | null } | { "set": "priority", "to": Priority } | { "set": "start", "to": string | null } | { "set": "due", "to": string | null } | { "set": "addTag", "to": string } | { "set": "removeTag", "to": string };
 
-export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "startTimer", taskId: string, } | { "kind": "stopTimer" } | { "kind": "addTime", taskId: string, startedAt: string, endedAt: string, } | { "kind": "editTime", id: string, startedAt: string, endedAt: string | null, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
+export type Action = { "kind": "createSpace", name: string, } | { "kind": "createFolder", spaceId: string, name: string, } | { "kind": "createList", spaceId: string, folderId: string | null, name: string, } | { "kind": "rename", item: ItemRef, name: string, } | { "kind": "place", item: ItemRef, after: string | null, } | { "kind": "moveList", id: string, spaceId: string, folderId: string | null, } | { "kind": "editProject", item: ItemRef, edits: Array<ProjectEdit>, } | { "kind": "addResource", item: ItemRef, name: string, url: string, } | { "kind": "createTask", listId: string, parentId: string | null, title: string, edits: Array<TaskEdit>, } | { "kind": "editTasks", ids: Array<string>, edits: Array<TaskEdit>, } | { "kind": "addChecklistItem", taskId: string, text: string, } | { "kind": "editChecklistItem", id: string, text: string, done: boolean, } | { "kind": "startTimer", taskId: string, } | { "kind": "stopTimer" } | { "kind": "addTime", taskId: string, startedAt: string, endedAt: string, } | { "kind": "editTime", id: string, startedAt: string, endedAt: string | null, } | { "kind": "createStatus", owner: ItemRef, name: string, category: StatusCategory, } | { "kind": "setStatusCategory", id: string, category: StatusCategory, } | { "kind": "deleteStatus", id: string, replacement: string, } | { "kind": "setOwnStatuses", listId: string, own: boolean, } | { "kind": "createField", owner: ItemRef, name: string, fieldType: FieldType, options: Array<string>, } | { "kind": "createFieldOption", fieldId: string, name: string, } | { "kind": "createView", scope: ItemRef, layout: Layout, name: string, config: ViewConfig, } | { "kind": "saveView", id: string | null, scope: ItemRef, layout: Layout, config: ViewConfig, } | { "kind": "createDoc", parentId: string | null, title: string, body: string, } | { "kind": "editDoc", id: string, edits: Array<DocEdit>, } | { "kind": "appendToDoc", id: string, text: string, } | { "kind": "createMessage", body: string, } | { "kind": "editMessage", id: string, body: string, } | { "kind": "messageToTask", id: string, listId: string, title: string, edits: Array<TaskEdit>, } | { "kind": "messageToDoc", id: string, docId: string, } | { "kind": "delete", items: Array<ItemRef>, } | { "kind": "restore", items: Array<ItemRef>, } | { "kind": "emptyTrash" };
 
 export type Delta = { 
 /**
@@ -192,6 +230,10 @@ removed: Array<string>,
  * Docs whose text changed.
  */
 docs: Array<string>, 
+/**
+ * A message is new, changed or gone.
+ */
+messages: boolean, 
 /**
  * A whole space, folder or list left or came back, so load the tasks again.
  */

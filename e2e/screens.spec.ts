@@ -64,6 +64,12 @@ const screens: { name: string; scenario: string; width?: number; height?: number
   { name: "time-1024", scenario: "demo", width: 1024, open: (page) => openTime(page) },
   { name: "time-empty", scenario: "space", open: (page) => openTime(page) },
   { name: "time-add", scenario: "demo", open: async (page) => (await choose(page, "Write SQLite"), await page.getByRole("button", { name: "Add time" }).click()) },
+  { name: "chat", scenario: "demo", open: openChat },
+  { name: "chat-empty", scenario: "empty", open: openChat },
+  { name: "chat-stress", scenario: "stress", width: 1024, open: openChat },
+  { name: "chat-many", scenario: "notes", open: openChat },
+  { name: "chat-menu", scenario: "demo", open: async (page) => (await openChat(page), await page.locator("[data-note]").nth(1).click({ button: "right" })) },
+  { name: "chat-to-task", scenario: "demo", open: async (page) => (await openChat(page), await page.locator("[data-note]").nth(1).press("t")) },
   { name: "statuses", scenario: "demo", open: (page) => openSetup(page, "Statuses") },
   { name: "fields", scenario: "demo", open: (page) => openSetup(page, "Custom fields") },
   { name: "trash", scenario: "demo", open: deleteSome },
@@ -87,6 +93,9 @@ async function choose(page: Page, text: string) {
   await page.keyboard.press("Control+KeyK");
   await page.keyboard.type(text);
   await page.keyboard.press("Enter");
+}
+async function openChat(page: Page) {
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
 }
 async function openTime(page: Page) {
   await page.keyboard.press("Control+KeyK");

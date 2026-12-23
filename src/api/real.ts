@@ -17,6 +17,7 @@ export const realApi: Api = {
     backlinks: (item) => invoke("load_backlinks", { item }),
     links: () => invoke("load_links"),
     time: (from, to) => invoke("load_time", { from, to }),
+    messages: (wanted) => invoke("load_messages", { wanted }),
   },
   search: (text) => invoke("search", { text }),
   files: {

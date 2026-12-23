@@ -3,7 +3,7 @@
 use rusqlite::{OptionalExtension, params};
 
 use super::change::{Change, Row, row, word};
-use super::check;
+use super::{check, messages};
 use crate::error::{AppError, Result};
 use crate::model::{ItemKind, ItemRef};
 
@@ -28,15 +28,22 @@ pub(super) fn check_free(change: &Change, name: &str, except: &str) -> Result<()
 pub(super) fn rename(change: &Change, id: &str, name: &str) -> Result<()> {
     let name = valid(name)?;
     check_free(change, &name, id)?;
+    let before = change.text(ItemKind::Tag, id, "name")?.unwrap_or_default();
+    messages::rename_tag(change, id, &before, &name)?;
     change.update(ItemKind::Tag, id, row! { "name": name })
 }
 
-pub(super) fn add(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
+/// The tag with this name. A new name makes a new tag.
+pub(super) fn named(change: &Change, name: &str) -> Result<String> {
     let name = valid(name)?;
-    let tag = match find(change, &name)? {
-        Some(tag) => tag,
-        None => change.insert(ItemKind::Tag, row! { "name": name })?,
-    };
+    match find(change, &name)? {
+        Some(tag) => Ok(tag),
+        None => change.insert(ItemKind::Tag, row! { "name": name }),
+    }
+}
+
+pub(super) fn add(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
+    let tag = named(change, name)?;
     let mut tags = of(change, item)?;
     if !tags.contains(&tag) {
         tags.push(tag);

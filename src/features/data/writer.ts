@@ -112,6 +112,7 @@ function show(client: QueryClient, delta: Delta) {
     void client.invalidateQueries({ queryKey: ["doc", id] });
     void client.invalidateQueries({ queryKey: ["versions", id] });
   }
+  if (delta.messages) void client.invalidateQueries({ queryKey: ["messages"] });
   // A link can be in any text, and its line shows the names of others.
   for (const queryKey of [["backlinks"], ["links"], ["time"]]) void client.invalidateQueries({ queryKey });
   void client.invalidateQueries({ queryKey: ["trash"] });
@@ -147,6 +148,7 @@ export const kindNames: Record<ItemKind, [one: string, many: string]> = {
   view: ["view", "views"],
   doc: ["doc", "docs"],
   timeEntry: ["tracked time", "tracked times"],
+  message: ["note", "notes"],
 };
 
 /** Undid changing “Write the spec”, or Undid deleting 12 tasks. */

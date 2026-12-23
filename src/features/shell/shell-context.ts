@@ -14,7 +14,8 @@ export type Overlay =
   | { kind: "newFolder"; spaceId: string }
   | { kind: "newList"; spaceId: string; folderId: string | null }
   | { kind: "rename"; item: ItemRef }
-  | { kind: "newTask"; listId: string | null; edits?: TaskEdit[]; title?: string }
+  /** With a message, that note becomes the task. */
+  | { kind: "newTask"; listId: string | null; edits?: TaskEdit[]; title?: string; description?: string; message?: string }
   | { kind: "pick"; property: Property; ids: string[] }
   | { kind: "statuses"; owner: ItemRef }
   | { kind: "fields"; owner: ItemRef };

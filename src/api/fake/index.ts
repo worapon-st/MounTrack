@@ -4,6 +4,7 @@ import type { Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settin
 import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./act";
 import type { World } from "./build";
 import { backlinksTo, linksIn, searchIn } from "./docs";
+import { newest } from "./messages";
 import { scenarioNamed } from "./scenarios";
 
 interface Moment {
@@ -44,8 +45,9 @@ export function createFakeApi(name = "empty"): Api {
     const removed = [...before.keys()].filter((task) => !after.has(task));
     const structure = next.structure === world.structure ? null : next.structure;
     const docs = Object.keys(next.texts).filter((doc) => next.texts[doc] !== world.texts[doc]);
+    const messages = next.messages !== world.messages;
     world = next;
-    return { id, structure, tasks, removed, docs, reload: false };
+    return { id, structure, tasks, removed, docs, messages, reload: false };
   }
 
   function note(outcome: Outcome) {
@@ -123,6 +125,7 @@ export function createFakeApi(name = "empty"): Api {
       links: () => answer(() => linksIn(world), failLoad),
       time: (from, to) =>
         answer(() => world.time.filter((entry) => entry.startedAt < to && (entry.endedAt === null || entry.endedAt > from)), failLoad),
+      messages: (wanted) => answer(() => newest(world, wanted), failLoad),
     },
     search: (text) => answer(() => searchIn(world, text)),
     files: {

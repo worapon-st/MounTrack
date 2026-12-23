@@ -45,7 +45,7 @@ export function Overlays({ commands }: { commands: AppCommand[] }) {
       return <RenameDialog item={overlay.item} onClose={onClose} />;
     case "newTask":
       if (workspace.structure.lists.length === 0) return <NoListYet onClose={onClose} />;
-      return <NewTaskDialog listId={overlay.listId} title={overlay.title} edits={overlay.edits} onClose={onClose} />;
+      return <NewTaskDialog {...overlay} onClose={onClose} />;
     case "pick":
       return (
         <Dialog title={propertyNames[overlay.property]} hideTitle onClose={onClose} className="w-fit overflow-hidden">

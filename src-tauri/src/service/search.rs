@@ -9,9 +9,10 @@ use crate::error::Result;
 use crate::model::{ItemKind, ItemRef, SearchHit};
 
 /// Kinds with text of their own to find, where it is, and what still shows.
-const SOURCES: [(ItemKind, &str, &str); 2] = [
+const SOURCES: [(ItemKind, &str, &str); 3] = [
     (ItemKind::Task, "SELECT title, description FROM task WHERE id = ?", "live_task"),
     (ItemKind::Doc, "SELECT title, body FROM doc WHERE id = ?", "live_doc"),
+    (ItemKind::Message, "SELECT '', body FROM message WHERE id = ?", "live_message"),
 ];
 
 pub(super) fn has_text(kind: ItemKind) -> bool {
@@ -39,8 +40,13 @@ fn index(conn: &Connection, item: &ItemRef) -> Result<()> {
     let found =
         conn.prepare_cached(text)?.query_row([&item.id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
     let Some((title, body)): Option<(String, String)> = found else { return Ok(()) };
-    links::save(conn, item, &body)?;
-    let body = links::readable(conn, &body)?;
+    // A message has no links in its text, only to what it became.
+    let body = if item.kind == ItemKind::Message {
+        body
+    } else {
+        links::save(conn, item, &body)?;
+        links::readable(conn, &body)?
+    };
     let kind = word(item.kind)?;
     conn.prepare_cached("INSERT OR IGNORE INTO search_item (kind, id) VALUES (?, ?)")?
         .execute(params![kind, item.id])?;

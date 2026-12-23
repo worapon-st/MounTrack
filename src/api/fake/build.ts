@@ -1,4 +1,5 @@
-import type { Doc, DocVersion, Field, Folder, List, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, List, Message, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
+import { hashtagsIn } from "@/lib/hashtags";
 import { statusesOf } from "../predict";
 
 /** Everything the fake remembers. It is never changed in place, so Undo can keep old ones. */
@@ -12,6 +13,8 @@ export interface World {
   later: Record<string, string>;
   /** The newest first. */
   time: TimeEntry[];
+  /** The oldest first. */
+  messages: Message[];
   /** How far a list was on days before today. */
   past: (ProgressDay & { listId: string })[];
 }
@@ -23,6 +26,7 @@ export const emptyWorld: World = {
   texts: {},
   later: {},
   time: [],
+  messages: [],
   past: [],
 };
 
@@ -141,6 +145,17 @@ export function builder(world: World) {
       world.time.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
       if (entry.endedAt) task.trackedSeconds += minutes * 60;
       else structure.timer = entry;
+    },
+    /** A note from so many days ago, at a time of day. */
+    note(body: string, daysAgo: number, time: string, became: { taskId?: string; docId?: string } = {}): Message {
+      const at = new Date();
+      const [hour = 0, minute = 0] = time.split(":").map(Number);
+      at.setDate(at.getDate() - daysAgo);
+      at.setHours(hour, minute, 0, 0);
+      const tags = hashtagsIn(body).map((name) => this.tag(name));
+      const message = { id: nextId("message"), body, tags, taskId: null, docId: null, createdAt: at.toISOString(), ...became };
+      world.messages.push(message);
+      return message;
     },
     step(task: Task, text: string, done: boolean) {
       world.details[task.id]?.checklist.push({ id: nextId("step"), text, done, sortKey: nextKey() });

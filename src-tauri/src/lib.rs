@@ -50,6 +50,7 @@ pub fn run() {
             commands::load_backlinks,
             commands::load_links,
             commands::load_time,
+            commands::load_messages,
             commands::search,
             commands::export_files,
             commands::write,

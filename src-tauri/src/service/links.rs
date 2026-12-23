@@ -119,17 +119,26 @@ pub fn backlinks(conn: &Connection, item: &ItemRef) -> Result<Vec<Backlink>> {
             Ok((from, row.get(2)?, row.get(3)?))
         })?
         .collect::<rusqlite::Result<Vec<(ItemRef, String, String)>>>()?;
-    sources
-        .into_iter()
-        .map(|(from, title, text)| {
-            let at = find(&text).iter().find(|link| link.item == *item).map_or(0, |link| link.start);
-            let from_line = text[..at].rfind('\n').map_or(0, |i| i + 1);
-            let to_line = text[at..].find('\n').map_or(text.len(), |i| at + i);
-            let before = readable(conn, &text[from_line..at])?;
-            let line = readable(conn, &text[from_line..to_line])?;
-            Ok(Backlink { from, title, text: super::search::around(&line, before.len(), 0) })
-        })
-        .collect()
+    let from_messages = conn
+        .prepare_cached(
+            "SELECT id, body FROM live_message
+             WHERE CASE ?1 WHEN 'task' THEN task_id WHEN 'doc' THEN doc_id END = ?2 ORDER BY created_at",
+        )?
+        .query_map(params![word(item.kind)?, item.id], |row| {
+            let text: String = row.get(1)?;
+            let from = ItemRef { kind: ItemKind::Message, id: row.get(0)? };
+            Ok(Ok(Backlink { from, title: String::new(), text: super::search::around(&text, 0, 0) }))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let from_texts = sources.into_iter().map(|(from, title, text)| {
+        let at = find(&text).iter().find(|link| link.item == *item).map_or(0, |link| link.start);
+        let from_line = text[..at].rfind('\n').map_or(0, |i| i + 1);
+        let to_line = text[at..].find('\n').map_or(text.len(), |i| at + i);
+        let before = readable(conn, &text[from_line..at])?;
+        let line = readable(conn, &text[from_line..to_line])?;
+        Ok(Backlink { from, title, text: super::search::around(&line, before.len(), 0) })
+    });
+    from_texts.chain(from_messages).collect()
 }
 
 /// Every link between two items that both show, for the graph.

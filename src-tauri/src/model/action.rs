@@ -139,6 +139,25 @@ pub enum Action {
         id: String,
         text: String,
     },
+    CreateMessage {
+        body: String,
+    },
+    EditMessage {
+        id: String,
+        body: String,
+    },
+    /// The message then links to the task, and the task to the message.
+    MessageToTask {
+        id: String,
+        list_id: String,
+        title: String,
+        edits: Vec<TaskEdit>,
+    },
+    /// Adds the text at the end of a doc. The message then links to it.
+    MessageToDoc {
+        id: String,
+        doc_id: String,
+    },
     Delete {
         items: Vec<ItemRef>,
     },
@@ -209,6 +228,8 @@ pub struct Delta {
     pub removed: Vec<String>,
     /// Docs whose text changed.
     pub docs: Vec<String>,
+    /// A message is new, changed or gone.
+    pub messages: bool,
     /// A whole space, folder or list left or came back, so load the tasks again.
     pub reload: bool,
 }

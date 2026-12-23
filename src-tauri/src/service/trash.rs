@@ -65,7 +65,7 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
         Ok(at(from_word(row[kind].as_str().unwrap_or_default().into())?, id))
     };
     let found = match kind {
-        ItemKind::Space | ItemKind::Tag => vec![],
+        ItemKind::Space | ItemKind::Tag | ItemKind::Message => vec![],
         ItemKind::Doc => vec![at(ItemKind::Doc, "parent_id")],
         ItemKind::Folder => vec![at(ItemKind::Space, "space_id")],
         ItemKind::List => vec![at(ItemKind::Space, "space_id"), at(ItemKind::Folder, "folder_id")],
@@ -83,7 +83,8 @@ fn places(kind: ItemKind, row: &Row) -> Result<Vec<ItemRef>> {
 
 /// Removes everything in Trash for good, with its history. Undo stops here.
 pub(super) fn empty(change: &Change) -> Result<()> {
-    const KINDS: [ItemKind; 13] = [
+    const KINDS: [ItemKind; 14] = [
+        ItemKind::Message,
         ItemKind::Doc,
         ItemKind::ChecklistItem,
         ItemKind::TimeEntry,
@@ -115,12 +116,10 @@ pub(super) fn empty(change: &Change) -> Result<()> {
         ("resource", "item_kind", "item_id"),
         ("saved_view", "scope_kind", "scope_id"),
     ] {
-        for (word, table) in
-            [("space", "space"), ("folder", "folder"), ("list", "list"), ("task", "task"), ("doc", "doc")]
-        {
+        for word in ["space", "folder", "list", "task", "doc", "message"] {
             change.tx.execute(
                 &format!(
-                    "DELETE FROM {rows} WHERE {kind} = '{word}' AND {id} NOT IN (SELECT id FROM {table})"
+                    "DELETE FROM {rows} WHERE {kind} = '{word}' AND {id} NOT IN (SELECT id FROM {word})"
                 ),
                 [],
             )?;
@@ -139,6 +138,9 @@ pub(super) fn empty(change: &Change) -> Result<()> {
     // The entry is about all of Trash, so it names no item.
     change.log(ItemKind::Space, "", LogAction::Purge, None, Some(removed))
 }
+
+/// A text that has no name goes by how it begins.
+pub(super) const FIRST_LINE: &str = "substr(body, 1, min(80, instr(body || char(10), char(10)) - 1))";
 
 /// What I moved to Trash, newest first.
 pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
@@ -166,6 +168,7 @@ pub fn list(conn: &Connection) -> Result<Vec<TrashItem>> {
         ),
         (ItemKind::Tag, "name", "''".into()),
         (ItemKind::Doc, "title", "(SELECT title FROM doc WHERE id = item.parent_id)".into()),
+        (ItemKind::Message, FIRST_LINE, "''".into()),
         (ItemKind::Field, "name", format!("coalesce({LIST}, {SPACE})")),
         (ItemKind::FieldOption, "name", "(SELECT name FROM custom_field WHERE id = item.field_id)".into()),
         (

@@ -8,7 +8,8 @@ export type Entry =
   | { kind: "command"; command: AppCommand }
   | { kind: "item"; target: ItemTarget; title: string; place: string }
   /** Found in the text of an item. */
-  | { kind: "text"; target: ItemTarget; title: string; text: string };
+  | { kind: "text"; target: ItemTarget; title: string; text: string }
+  | { kind: "note"; id: string; text: string };
 
 export interface Section {
   heading: string;
@@ -44,7 +45,8 @@ export function search(workspace: Workspace, commands: AppCommand[], query: stri
   const tasks = best(workspace.tasks, (task) => rank(task.title) * (isClosed(workspace, task) ? 0.9 : 1), MOST);
   const foundDocs = best(docs, ({ title }) => rank(title), MOST);
   const shown = new Set([...tasks, ...foundDocs].map(({ item }) => item.id));
-  const inText = hits.filter(({ item, text }) => text !== "" && !shown.has(item.id));
+  const notes = hits.filter(({ item }) => item.kind === "message");
+  const inText = hits.filter(({ item, text }) => item.kind !== "message" && text !== "" && !shown.has(item.id));
   const around = (target: ItemTarget) =>
     pathOf(workspace, target)
       .slice(0, target.kind === "task" ? undefined : -1)
@@ -80,6 +82,7 @@ export function search(workspace: Workspace, commands: AppCommand[], query: stri
   return [
     ...byTitle,
     { heading: "In the text", entries: inText.map(({ item, title, text }): Entry => ({ kind: "text", target: item as ItemTarget, title, text })) },
+    { heading: "Notes", entries: notes.map(({ item, text }): Entry => ({ kind: "note", id: item.id, text })) },
   ];
 }
 

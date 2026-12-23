@@ -6,11 +6,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Field } from "@/components/ui/input";
 import { Menu } from "@/components/ui/menu";
-import { OptionList } from "@/components/ui/option-list";
 import type { Scope } from "@/features/data/workspace";
+import { PickDoc } from "@/features/docs/pick-doc";
 import { deleteItems } from "@/features/places/delete-items";
 import { useShell } from "@/features/shell/shell-context";
-import { complain, openLink } from "@/features/task/use-changes";
+import { openLink } from "@/features/task/use-changes";
 import { Chip } from "@/features/tasks/chip";
 import { PropertyRow, quietChip } from "./property-row";
 
@@ -60,7 +60,12 @@ export function Resources({ scope }: { scope: Scope }) {
         ]}
       />
       {adding === "address" && <NewLink scope={scope} onClose={() => setAdding(null)} />}
-      {adding === "doc" && <PickDoc scope={scope} onClose={() => setAdding(null)} />}
+      {adding === "doc" && (
+        <PickDoc
+          onClose={() => setAdding(null)}
+          onPick={(id, title) => shell.run({ kind: "addResource", item: scope, name: title, url: `doc:${id}` })}
+        />
+      )}
     </PropertyRow>
   );
 }
@@ -84,33 +89,6 @@ function ResourceChip({ name, url }: { name: string; url: string }) {
       <FileText aria-hidden />
       <span className="truncate">{workspace.doc.get(id)?.title ?? `Missing: ${name}`}</span>
     </Chip>
-  );
-}
-
-function PickDoc({ scope, onClose }: { scope: Scope; onClose: () => void }) {
-  const { workspace, run, write } = useShell();
-  const add = (id: string, title: string) => run({ kind: "addResource", item: scope, name: title, url: `doc:${id}` });
-  return (
-    <Dialog title="Choose a doc" hideTitle onClose={onClose} className="w-fit overflow-hidden">
-      <OptionList
-        label="Docs"
-        placeholder="Find or create a doc"
-        emptyText="No docs yet. Type a title to make one."
-        options={workspace.structure.docs.map(({ id, title }) => ({ value: id, label: title, icon: <FileText aria-hidden className="stroke-[1.75]" /> }))}
-        selected={[]}
-        onSelect={(id) => {
-          onClose();
-          add(id, workspace.doc.get(id)?.title ?? "");
-        }}
-        onCreate={(title) => {
-          onClose();
-          write({ kind: "createDoc", parentId: null, title, body: "" }).then(
-            ({ id }) => id && add(id, title),
-            (error: AppError) => complain(error.message),
-          );
-        }}
-      />
-    </Dialog>
   );
 }
 

@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ListPlus, Plus } from "lucide-react";
+import { ListPlus, Plus, StickyNote } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { api } from "@/api";
 import { Dialog } from "@/components/ui/dialog";
 import { Keys } from "@/components/ui/keys";
+import { showNote } from "@/features/chat/show-note";
 import type { AppCommand } from "@/features/shortcuts/commands";
 import { keyLabels, type Shortcut } from "@/features/shortcuts/shortcut";
 import { viewKeys } from "@/features/shortcuts/view-keys";
@@ -18,7 +19,8 @@ const icon = "size-4 shrink-0 stroke-[1.75] text-muted-foreground";
 
 /** Every action and every item, a few letters away. */
 export function Palette({ commands, onClose }: PaletteProps) {
-  const { workspace, open, setOverlay } = useShell();
+  const shell = useShell();
+  const { workspace, open, setOverlay } = shell;
   const [text, setText] = useState("");
   const typed = text.trim();
   const { data: hits } = useQuery({
@@ -42,7 +44,7 @@ export function Palette({ commands, onClose }: PaletteProps) {
         <Command.Input
           value={text}
           onValueChange={setText}
-          placeholder="Find a task, a doc, a place or an action"
+          placeholder="Find a task, a doc, a note, a place or an action"
           className="h-13 w-full border-b bg-transparent px-4.5 text-body outline-none placeholder:text-muted-foreground"
         />
         <Command.List className="scroll-quiet max-h-[min(26rem,58vh)] overflow-y-auto p-2">
@@ -59,6 +61,14 @@ export function Palette({ commands, onClose }: PaletteProps) {
                         title={entry.command.title}
                         shortcut={entry.command.shortcuts?.[0]}
                         onSelect={choose(entry.command.run)}
+                      />
+                    ) : entry.kind === "note" ? (
+                      <Item
+                        key={entry.id}
+                        id={entry.id}
+                        icon={<StickyNote aria-hidden className={icon} />}
+                        title={<Marked text={entry.text} words={typed} />}
+                        onSelect={choose(() => showNote(shell, entry.id))}
                       />
                     ) : (
                       <Item
@@ -127,7 +137,7 @@ function Marked({ text, words }: { text: string; words: string }) {
 type ItemProps = {
   id: string;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   /** Where it is, because names repeat. */
   hint?: string;
   /** The words around what was found. */

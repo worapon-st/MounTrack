@@ -12,8 +12,9 @@ use crate::db;
 use crate::error::Result;
 use crate::export;
 use crate::model::{
-    Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, OpenTabs,
-    ProgressDay, Reverted, SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TimeEntry, TrashItem,
+    Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, MessageQuery,
+    Messages, OpenTabs, ProgressDay, Reverted, SearchHit, Settings, Structure, TabTarget, Task, TaskDetail,
+    TimeEntry, TrashItem,
 };
 use crate::service::{self, Actor, workspace};
 
@@ -157,6 +158,11 @@ pub fn load_links(db: State<Db>) -> Result<Vec<Link>> {
 #[tauri::command(async)]
 pub fn load_time(db: State<Db>, from: String, to: String) -> Result<Vec<TimeEntry>> {
     db.with(|conn| service::time_between(conn, &from, &to))
+}
+
+#[tauri::command(async)]
+pub fn load_messages(db: State<Db>, wanted: MessageQuery) -> Result<Messages> {
+    db.with(|conn| service::messages(conn, &wanted))
 }
 
 #[tauri::command(async)]

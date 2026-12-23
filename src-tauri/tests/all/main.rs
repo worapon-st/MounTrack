@@ -7,6 +7,7 @@ mod blockers;
 mod common;
 mod docs;
 mod fields;
+mod messages;
 mod places;
 mod progress;
 mod random;

@@ -7,7 +7,9 @@ mod change;
 mod check;
 mod docs;
 mod fields;
+mod hashtags;
 pub(crate) mod links;
+mod messages;
 mod order;
 mod places;
 mod progress;
@@ -29,6 +31,7 @@ pub use change::Actor;
 use change::{Change, gone, row, write};
 pub use docs::{detail as doc_detail, versions as doc_versions};
 pub use links::{all as links, backlinks};
+pub use messages::list as messages;
 pub use progress::progress;
 pub use read::{changes, structure, task_detail, tasks};
 pub use search::search;
@@ -81,7 +84,13 @@ fn run(change: &Change, action: &Action) -> Result<Option<String>> {
         Action::CreateDoc { parent_id, title, body } => {
             return docs::create(change, parent_id.as_deref(), title, body).map(Some);
         }
+        Action::CreateMessage { body } => return messages::create(change, body).map(Some),
+        Action::MessageToTask { id, list_id, title, edits } => {
+            return messages::to_task(change, id, list_id, title, edits).map(Some);
+        }
 
+        Action::EditMessage { id, body } => messages::edit(change, id, body)?,
+        Action::MessageToDoc { id, doc_id } => messages::to_doc(change, id, doc_id)?,
         Action::EditDoc { id, edits } => docs::edit(change, id, edits)?,
         Action::AppendToDoc { id, text } => docs::append(change, id, text)?,
         Action::Rename { item, name } => rename(change, item, name)?,
@@ -120,9 +129,11 @@ fn rename(change: &Change, item: &ItemRef, name: &str) -> Result<()> {
         ItemKind::Resource => "link",
         ItemKind::View => "view",
         ItemKind::Tag => return tags::rename(change, &item.id, name),
-        ItemKind::Task | ItemKind::ChecklistItem | ItemKind::Doc | ItemKind::TimeEntry => {
-            return Err(AppError::invalid("That has a title, not a name."));
-        }
+        ItemKind::Task
+        | ItemKind::ChecklistItem
+        | ItemKind::Doc
+        | ItemKind::TimeEntry
+        | ItemKind::Message => return Err(AppError::invalid("That has a title, not a name.")),
     };
     change.update(item.kind, &item.id, row! { "name": check::name(name, what)? })
 }

@@ -10,6 +10,8 @@ import type {
   Exported,
   ItemRef,
   Link,
+  MessageQuery,
+  Messages,
   OpenTabs,
   ProgressDay,
   Reverted,
@@ -38,14 +40,16 @@ export interface Api {
     doc(id: string): Promise<DocDetail>;
     /** Older texts of a doc, the newest first. */
     versions(id: string): Promise<DocVersion[]>;
-    /** Tasks and docs whose text links to this one. */
+    /** Tasks and docs whose text links to this one, and the notes that became it. */
     backlinks(item: ItemRef): Promise<Backlink[]>;
     /** Every link there is, for the graph. */
     links(): Promise<Link[]>;
     /** The time tracked between two moments, with every entry that has a part in it. */
     time(from: string, to: string): Promise<TimeEntry[]>;
+    /** The newest notes to myself, in the order they were written. */
+    messages(wanted: MessageQuery): Promise<Messages>;
   };
-  /** Finds words in titles, descriptions and docs. Thai needs no spaces. */
+  /** Finds words in titles, descriptions, docs and notes. Thai needs no spaces. */
   search(text: string): Promise<SearchHit[]>;
   files: {
     /** Writes everything as Markdown into a new folder inside the one I choose. Null when I cancel. */

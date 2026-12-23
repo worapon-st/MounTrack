@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
 use super::change::{Actor, Change, Mode, Row, from_word, revert, row};
-use super::{blockers, fields, repeat, tags};
+use super::{blockers, fields, repeat, tags, trash};
 use crate::error::{AppError, Result};
 use crate::model::{Delta, FieldValue, ItemKind, ItemRef, LogAction, Reverted};
 
@@ -64,6 +64,7 @@ fn take_back(conn: &mut Connection, mode: Mode, which: &str) -> Result<Option<Re
         let column = match kind {
             ItemKind::Task | ItemKind::Doc => "title",
             ItemKind::ChecklistItem => "text",
+            ItemKind::Message => trash::FIRST_LINE,
             ItemKind::TimeEntry => "(SELECT title FROM task WHERE id = task_id)",
             _ => "name",
         };
@@ -99,6 +100,8 @@ fn rank(step: &Step) -> u8 {
         (ItemKind::Space | ItemKind::Folder | ItemKind::List | ItemKind::Field, _) => 2,
         // Starting a timer stops the one before.
         (ItemKind::Task | ItemKind::Doc, _) | (ItemKind::TimeEntry, LogAction::Create) => 3,
+        // A new name for a tag also changes the notes that say it.
+        (ItemKind::Tag, LogAction::Update) => 3,
         (ItemKind::Tag | ItemKind::Status, _) => 5,
         _ => 4,
     }
