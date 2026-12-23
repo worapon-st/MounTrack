@@ -25,7 +25,8 @@ export function Lines({ rows, boxOf, workspace, top, bottom, current, drag }: Li
     for (const blocker of task?.blockedBy ?? []) {
       if (!rows.has(blocker)) continue;
       const [from, to] = [boxOf(blocker), boxOf(id)];
-      if (!from || !to || Math.max(from.y, to.y) < top || Math.min(from.y, to.y) > bottom) continue;
+      // In a long plan, lines between two tasks that are both out of sight would cover it.
+      if (!from || !to || ![from, to].some(({ y }) => y >= top && y <= bottom)) continue;
       const before = workspace.task.get(blocker);
       found.push({
         key: `${blocker} ${id}`,

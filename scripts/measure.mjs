@@ -221,7 +221,7 @@ async function measureDrag(page) {
   note("One frame while dragging", null, frames);
 }
 
-/** On the calendar to another day, and on the timeline three days on. */
+/** On the calendar to another day, and on the timeline three days on or back. */
 async function measureDates(page) {
   await show(page, "Work", "Digit4");
   const [days, dayFrames] = [[], []];
@@ -240,22 +240,27 @@ async function measureDates(page) {
   note("One frame while dragging there", null, dayFrames);
 
   await show(page, "Work", "Digit5");
-  // The earliest bars are far back, so go where the days in sight have some.
   await page.evaluate(async () => {
     const scroller = document.querySelector("[role=grid] > div");
+    const rest = () => new Promise((resolve) => setTimeout(resolve, 800));
+    /** A bar with room around it, so it can be dragged both ways. */
+    window.freeBar = () => {
+      const area = scroller.getBoundingClientRect();
+      return [...document.querySelectorAll("[data-bar]")].find((bar) => {
+        const box = bar.getBoundingClientRect();
+        return box.left > area.left + 390 && box.right < area.right - 180 && box.top > area.top + 60 && box.bottom < area.bottom - 60;
+      });
+    };
+    // The earliest bars are far back, so start further down, and go to the days of a row there.
     scroller.scrollTop = scroller.scrollHeight * 0.35;
-    await window.until(() => document.querySelector("[aria-label*='show the dates of']"));
-    document.querySelectorAll("[aria-label*='show the dates of']")[8].click();
+    await rest();
+    if (!window.freeBar()) document.querySelector("[aria-label*='show the dates of']").click();
+    await rest();
   });
-  await page.waitForTimeout(800);
   const [bars, barFrames] = [[], []];
   for (let i = 0; i < 6; i++) {
     const from = await page.evaluate(() => {
-      const grid = document.querySelector("[role=grid]").getBoundingClientRect();
-      const bar = [...document.querySelectorAll("[data-bar]")].find((bar) => {
-        const box = bar.getBoundingClientRect();
-        return box.left > grid.left + 300 && box.right < grid.right - 200 && box.top > grid.top + 120 && box.bottom < grid.bottom - 60;
-      });
+      const bar = window.freeBar();
       const id = bar.closest("[data-task]").dataset.task;
       const before = bar.title;
       window.landed = () => {
@@ -266,7 +271,7 @@ async function measureDates(page) {
       const box = bar.getBoundingClientRect();
       return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
     });
-    await drag(page, from, { x: from.x + 129, y: from.y }, bars, barFrames);
+    await drag(page, from, { x: from.x + (i % 2 ? -129 : 129), y: from.y }, bars, barFrames);
   }
   note("Drop a bar on other days of the timeline", EDIT, bars);
   note("One frame while dragging there", null, barFrames);

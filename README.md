@@ -116,10 +116,10 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 
 | | Measured | Limit |
 |---|---|---|
-| Start until usable | 1.5 s | 2 s |
-| Open any view | 15 to 76 ms | 300 ms |
-| Edit, undo or drop a card | 39 to 80 ms | 100 ms |
-| Search every text | 13 to 47 ms | |
+| Start until usable | 1.3 s | 2 s |
+| Open any view | 20 to 62 ms | 300 ms |
+| Edit, undo, or drop a card or a bar | 39 to 66 ms | 100 ms |
+| Search every text | 14 to 47 ms | |
 
 ## Develop
 

@@ -235,4 +235,8 @@
   &::-webkit-scrollbar-thumb:hover {
     background-color: var(--muted-foreground);
   }
+  /* Where two of them meet. It is white by itself. */
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
