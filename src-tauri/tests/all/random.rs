@@ -355,6 +355,7 @@ fn hundreds_of_random_changes_are_undone_to_the_start_and_redone_to_the_end() {
             Ok(delta) => {
                 screen.show(delta, &app, &action);
                 every_task_has_a_status_of_its_list(&app, &action);
+                the_log_knows_how_far_every_list_is(&app, &action);
                 states.push(dump(&app));
                 done += 1;
             }
@@ -423,6 +424,25 @@ fn same(now: &BTreeMap<String, String>, then: &BTreeMap<String, String>, when: &
             known || link || row.contains("trashed: true"),
             "{key} should be in Trash after {when}: {row}"
         );
+    }
+}
+
+fn the_log_knows_how_far_every_list_is(app: &App, action: &Action) {
+    let (structure, tasks) = (app.structure(), app.tasks());
+    for list in &structure.lists {
+        let item = ItemRef { kind: ItemKind::List, id: list.id.clone() };
+        let days = workbench_lib::service::progress(&app.conn, &item).unwrap();
+        let count = |categories: &[StatusCategory]| {
+            let counts = |task: &&Task| {
+                let status = structure.statuses.iter().find(|status| status.id == task.status_id).unwrap();
+                task.list_id == list.id && task.parent_id.is_none() && categories.contains(&status.category)
+            };
+            tasks.iter().filter(counts).count() as i32
+        };
+        use StatusCategory::{Active, Done, NotStarted};
+        let now = (count(&[NotStarted, Active, Done]), count(&[Active, Done]), count(&[Done]));
+        let last = days.last().map(|day| (day.scope, day.started, day.completed)).unwrap_or_default();
+        assert_eq!(last, now, "“{}” after {action:?}", list.name);
     }
 }
 

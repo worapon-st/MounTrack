@@ -249,6 +249,15 @@ pub struct ChangeLine {
     pub status: Option<NewStatus>,
 }
 
+/// How many tasks a project had by the end of a day. A started one can be finished too.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
+pub struct ProgressDay {
+    pub day: String,
+    pub scope: i32,
+    pub started: i32,
+    pub completed: i32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct NewStatus {
     pub name: String,

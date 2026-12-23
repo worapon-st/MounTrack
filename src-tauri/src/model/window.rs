@@ -46,6 +46,7 @@ pub enum Theme {
 pub struct Settings {
     pub theme: Theme,
     pub sidebar_collapsed: bool,
+    pub progress_hidden: bool,
     /// Spaces and folders that are closed in the sidebar.
     pub closed: Vec<String>,
     /// The view each space, folder and list was last shown in, by its id.

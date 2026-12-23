@@ -1,10 +1,13 @@
-import { FolderPlus, ListPlus } from "lucide-react";
+import { FolderPlus, ListPlus, PanelRight } from "lucide-react";
 import type { Project } from "@/api";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/state";
 import { listsIn, type Scope } from "@/features/data/workspace";
 import { PlaceRows, useCounts } from "@/features/places/place-rows";
 import { useShell } from "@/features/shell/shell-context";
+import { ProgressPanel } from "@/features/progress/progress-panel";
+import { cn } from "@/lib/cn";
 import { labelOf, TargetIcon } from "@/features/tabs/targets";
 import { Chip } from "@/features/tasks/chip";
 import { DueLabel } from "@/features/tasks/due-label";
@@ -19,11 +22,11 @@ import { useEditProject } from "./use-edit-project";
 
 /** What a place is about, before its tasks. */
 export function Overview({ scope }: { scope: Scope }) {
-  const { workspace } = useShell();
+  const { workspace, settings, changeSettings } = useShell();
   const project = scope.kind === "space" ? undefined : workspace[scope.kind].get(scope.id)?.project;
   return (
-    <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
-      <div className="grid max-w-189 grid-cols-1 gap-8 px-12 pt-3 pb-12">
+    <div className="scroll-quiet flex min-h-0 flex-1 items-start justify-between gap-6 overflow-y-auto pr-6 @max-3xl:flex-col @max-3xl:justify-start @max-3xl:pr-0">
+      <div className="grid w-full max-w-189 min-w-0 grid-cols-1 gap-8 px-12 pt-3 pb-12 @max-3xl:pb-0">
         <div>
           <span aria-hidden className="mb-3.5 grid size-11.5 place-items-center rounded-lg bg-muted">
             <TargetIcon target={scope} workspace={workspace} className="size-6" />
@@ -45,6 +48,20 @@ export function Overview({ scope }: { scope: Scope }) {
           </section>
         )}
       </div>
+      {project && (
+        <aside
+          className={cn(
+            "shrink-0 pb-12 @max-3xl:w-full @max-3xl:max-w-189 @max-3xl:px-12",
+            settings.progressHidden ? "@max-3xl:order-first @max-3xl:pb-0" : "w-85",
+          )}
+        >
+          {settings.progressHidden ? (
+            <IconButton icon={PanelRight} size="sm" label="Show progress" onClick={() => changeSettings({ progressHidden: false })} />
+          ) : (
+            <ProgressPanel key={scope.id} scope={scope} project={project} />
+          )}
+        </aside>
+      )}
     </div>
   );
 }

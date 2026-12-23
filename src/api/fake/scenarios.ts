@@ -65,6 +65,10 @@ function demo(world: World) {
   exporting.blockedBy = [editor.id];
   palette.blockedBy = [migrations.id];
 
+  for (const [ago, scope, started, completed] of [[8, 3, 1, 0], [7, 6, 1, 1], [6, 6, 2, 1], [5, 7, 3, 2], [2, 8, 5, 2]] as const) {
+    world.past.push({ listId: list.id, day: day(-ago), scope, started, completed });
+  }
+
   const solder = make.task(bench, "Solder the bench power supply", 1, { priority: "normal", dueDate: day(1) });
   make.step(solder, "Order the regulator", true);
   make.step(solder, "Check the polarity", false);

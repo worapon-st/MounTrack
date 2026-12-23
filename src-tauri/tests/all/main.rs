@@ -8,6 +8,7 @@ mod common;
 mod docs;
 mod fields;
 mod places;
+mod progress;
 mod random;
 mod recurrence;
 mod statuses;

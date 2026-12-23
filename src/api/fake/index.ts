@@ -1,3 +1,4 @@
+import { todayKey } from "@/lib/calendar";
 import type { Api } from "../contract";
 import type { Backup, BackupStatus, ChangeLine, Delta, ItemRef, OpenTabs, Settings, TabTarget } from "../types.gen";
 import { act, bringBack, nameOf, placeOf, type Deleted, type Outcome } from "./act";
@@ -27,7 +28,7 @@ export function createFakeApi(name = "empty"): Api {
   const backups = fakeBackups(name);
   let open: OpenTabs = { tabs: [], active: 0 };
   let favourites: TabTarget[] = [];
-  let settings: Settings = { theme: "dark", sidebarCollapsed: false, closed: [], lastView: {} };
+  let settings: Settings = { theme: "dark", sidebarCollapsed: false, progressHidden: false, closed: [], lastView: {} };
 
   const answer = async <T>(value: () => T, fails = false): Promise<T> => {
     if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
@@ -97,6 +98,20 @@ export function createFakeApi(name = "empty"): Api {
           const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
           return history.filter((line) => lists.has(line.listId)).slice(0, 10);
         }),
+      progress: ({ id }) =>
+        answer(() => {
+          const lists = new Set(world.structure.lists.filter((list) => list.id === id || list.folderId === id).map((list) => list.id));
+          const past = world.past.filter(({ listId }) => lists.has(listId)).map(({ day, scope, started, completed }) => ({ day, scope, started, completed }));
+          const now = { day: todayKey(), scope: 0, started: 0, completed: 0 };
+          for (const task of world.tasks) {
+            const category = world.structure.statuses.find((status) => status.id === task.statusId)?.category;
+            if (!lists.has(task.listId) || task.parentId !== null || category === "cancelled") continue;
+            now.scope += 1;
+            if (category !== "notStarted") now.started += 1;
+            if (category === "done") now.completed += 1;
+          }
+          return now.scope > 0 || past.length > 0 ? [...past, now] : [];
+        }, failLoad),
       trash: () => answer(() => trash.map(({ item, name, place, deletedAt }) => ({ item, name, place, deletedAt }))),
       doc: (id) =>
         answer(() => {

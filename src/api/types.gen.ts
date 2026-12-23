@@ -217,13 +217,15 @@ id: string, at: string, byAi: boolean, taskId: string, title: string, action: Lo
  */
 status: NewStatus | null, };
 
+export type ProgressDay = { day: string, scope: number, started: number, completed: number, };
+
 export type TabTarget = { "kind": "today" } | { "kind": "projects" } | { "kind": "docs" } | { "kind": "graph" } | { "kind": "chat" } | { "kind": "time" } | { "kind": "trash" } | { "kind": "settings" } | { "kind": "components" } | { "kind": "space", id: string, } | { "kind": "folder", id: string, } | { "kind": "list", id: string, } | { "kind": "task", id: string, } | { "kind": "doc", id: string, } | { "kind": "tag", id: string, };
 
 export type OpenTabs = { tabs: Array<TabTarget>, active: number, };
 
 export type Theme = "dark" | "light";
 
-export type Settings = { theme: Theme, sidebarCollapsed: boolean, 
+export type Settings = { theme: Theme, sidebarCollapsed: boolean, progressHidden: boolean, 
 /**
  * Spaces and folders that are closed in the sidebar.
  */

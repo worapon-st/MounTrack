@@ -13,12 +13,16 @@
 
 MounTrack is a desktop app for Windows. There are no accounts, no server, no sync and no telemetry. The window still shows the working name, Workbench.
 
-> **Status:** early development. Tasks, boards, docs, links and search work. Chat is in the sidebar but not built yet, and there is no installer to download.
+> **Status:** early development. Tasks, boards, docs, links, search, planning and time tracking work. Chat is in the sidebar but not built yet, and there is no installer to download.
 
 ## What it does today
 
 - **Organise:** spaces, folders, lists, tasks and subtasks, with your own statuses, tags and custom fields.
-- **Two views of the same work:** a board with drag and drop, and a grouped list you can edit in place. Each has filters, sorting, grouping and saved views.
+- **Four views of the same work:** a board with drag and drop, a grouped list you can edit in place, a calendar by month or week, and a timeline. Each has filters, sorting and saved views, and a date you drag in one is the same in all.
+- **Plan:** on the timeline, bars move and resize by days, and lines show which task waits for which. A circle of tasks that wait for each other is refused, and nothing is rescheduled behind your back.
+- **Repeating tasks:** every few days, weeks, months or years, on the days you choose. Finishing one makes the next.
+- **Time:** one timer that goes on while the app is closed, time added by hand, the total against the estimate, and a summary of every week.
+- **Progress:** how a project grew and got done over time, where its due dates lead, and how far each list, tag or priority is.
 - **Tasks:** priority, start and due dates, estimate, description, subtasks and a checklist, beside the view or in a tab of their own.
 - **Docs:** a tree of pages with headings, lists, to-dos, tables and code, stored as Markdown. They save themselves, and older versions can be brought back.
 - **Links:** type `[[` to link to a task or a doc. A link shows the name the item has now, and every item shows what links to it. The graph draws all of it.
@@ -37,7 +41,15 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 
 **A project's overview**
 
-![The overview of a project with its properties, links, next task and description](docs/screenshots/overview.png)
+![The overview of a project with its properties, next task and description, and a chart of its progress](docs/screenshots/overview.png)
+
+**The timeline, with tasks that wait for others**
+
+![Tasks as bars over the days of December, with lines from a task to the ones that wait for it](docs/screenshots/timeline.png)
+
+**The calendar**
+
+![A month with tasks on the days they are due](docs/screenshots/calendar.png)
 
 **A doc, with what links to it**
 
@@ -66,8 +78,12 @@ MounTrack is a desktop app for Windows. There are no accounts, no server, no syn
 | `S` `P` `D` `T` | Set status, priority, due date, tags |
 | `M` | Move to another list |
 | `X` | Select, to change several tasks at once |
-| `Ctrl` arrows | Move the task: up, down, or to the next column |
-| `1` `2` `3` | Overview, Board, List |
+| `R` `W` | Repeat a task, start or stop its timer |
+| `B` | Set what a task is blocked by (`Shift` `B` for what it blocks) |
+| `Ctrl` arrows | Move the task: up, down, to the next column, or to another day |
+| `Ctrl` `Shift` `←` `→` | On the timeline, end a day earlier or later |
+| `1` to `5` | Overview, Board, List, Calendar, Timeline |
+| `PgUp` `PgDn` `Home` | Earlier days, later days, today |
 | `F` | Filter |
 | `[[` and `/` in a text | Link to a task or a doc, or add a heading, a list or a table |
 | `Ctrl` `Z` | Undo the last change (`Ctrl` `Shift` `Z` to redo) |
@@ -111,7 +127,7 @@ Typical times with 10,000 tasks, in a release build on a laptop with 8 processor
 |---|---|
 | `npm run check` | Types, lint, unit tests, Rust format, Clippy and Rust tests |
 | `npm run e2e` | Browser tests of the interface, with a picture of every screen (uses Microsoft Edge) |
-| `npm run e2e:app` | Builds the real app and proves that data and links survive a restart |
+| `npm run e2e:app` | Builds the real app and proves that data, links and a running timer survive a restart |
 | `npm run seed` | Makes a separate test database with 10,000 tasks |
 | `npm run measure` | Times the release build with that data |
 
@@ -121,6 +137,5 @@ It is built with Tauri 2, Rust and SQLite, and React, TypeScript and Tailwind CS
 
 ## What comes next
 
-1. Calendar, Gantt and time tracking
-2. Notes to self and a timeline on every task
-3. An AI assistant whose changes wait for your approval
+1. Notes to self and a timeline on every task
+2. An AI assistant whose changes wait for your approval

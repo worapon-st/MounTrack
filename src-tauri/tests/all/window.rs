@@ -66,6 +66,7 @@ fn settings_start_dark_and_are_remembered() {
     let changed = Settings {
         theme: Theme::Light,
         sidebar_collapsed: true,
+        progress_hidden: true,
         closed: vec!["a-folder".into()],
         last_view: [("a-list".to_string(), "board".to_string())].into(),
     };

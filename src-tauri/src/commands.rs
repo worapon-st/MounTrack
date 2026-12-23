@@ -12,8 +12,8 @@ use crate::db;
 use crate::error::Result;
 use crate::export;
 use crate::model::{
-    Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, OpenTabs, Reverted,
-    SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TimeEntry, TrashItem,
+    Action, Backlink, ChangeLine, Delta, DocDetail, DocVersion, Exported, ItemRef, Link, OpenTabs,
+    ProgressDay, Reverted, SearchHit, Settings, Structure, TabTarget, Task, TaskDetail, TimeEntry, TrashItem,
 };
 use crate::service::{self, Actor, workspace};
 
@@ -122,6 +122,11 @@ pub fn load_task_detail(db: State<Db>, id: String) -> Result<TaskDetail> {
 #[tauri::command(async)]
 pub fn load_changes(db: State<Db>, item: ItemRef) -> Result<Vec<ChangeLine>> {
     db.with(|conn| service::changes(conn, &item))
+}
+
+#[tauri::command(async)]
+pub fn load_progress(db: State<Db>, item: ItemRef) -> Result<Vec<ProgressDay>> {
+    db.with(|conn| service::progress(conn, &item))
 }
 
 #[tauri::command(async)]

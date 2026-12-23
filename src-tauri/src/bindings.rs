@@ -66,6 +66,7 @@ fn render() -> String {
         model::Reverted,
         model::NewStatus,
         model::ChangeLine,
+        model::ProgressDay,
         model::TabTarget,
         model::OpenTabs,
         model::Theme,

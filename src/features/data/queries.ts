@@ -16,6 +16,9 @@ export const linksQuery = queryOptions({ queryKey: ["links"], queryFn: api.load.
 export const trashQuery = queryOptions({ queryKey: ["trash"], queryFn: api.load.trash });
 export const changesQuery = (item: ItemRef) =>
   queryOptions({ queryKey: ["changes", item.kind, item.id], queryFn: () => api.load.changes(item) });
+/** Under the same key, because the same things change it. */
+export const progressQuery = (item: ItemRef) =>
+  queryOptions({ queryKey: ["changes", item.kind, item.id, "progress"], queryFn: () => api.load.progress(item) });
 
 /** The time tracked on these days, the last one included. */
 export const timeQuery = (from: string, to: string) =>

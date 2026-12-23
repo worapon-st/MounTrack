@@ -10,6 +10,7 @@ export const realApi: Api = {
     tasks: () => invoke("load_tasks"),
     task: (id) => invoke("load_task_detail", { id }),
     changes: (item) => invoke("load_changes", { item }),
+    progress: (item) => invoke("load_progress", { item }),
     trash: () => invoke("load_trash"),
     doc: (id) => invoke("load_doc", { id }),
     versions: (id) => invoke("load_doc_versions", { id }),

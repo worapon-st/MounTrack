@@ -1,4 +1,4 @@
-import type { Doc, DocVersion, Field, Folder, List, Priority, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
+import type { Doc, DocVersion, Field, Folder, List, Priority, ProgressDay, Project, Space, Structure, Task, TaskDetail, TimeEntry } from "../types.gen";
 import { statusesOf } from "../predict";
 
 /** Everything the fake remembers. It is never changed in place, so Undo can keep old ones. */
@@ -12,6 +12,8 @@ export interface World {
   later: Record<string, string>;
   /** The newest first. */
   time: TimeEntry[];
+  /** How far a list was on days before today. */
+  past: (ProgressDay & { listId: string })[];
 }
 
 export const emptyWorld: World = {
@@ -21,6 +23,7 @@ export const emptyWorld: World = {
   texts: {},
   later: {},
   time: [],
+  past: [],
 };
 
 let made = 0;

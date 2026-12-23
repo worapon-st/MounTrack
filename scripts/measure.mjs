@@ -21,7 +21,13 @@ const START = 2000;
 const OPEN = 300;
 const EDIT = 100;
 /** What is there once a view can be used. */
-const shown = { Digit1: "[role=group][aria-label=Properties], section[aria-label=Lists]", Digit2: "[data-column] [data-task]", Digit3: "[role=row][data-task]" };
+const shown = {
+  Digit1: "[role=slider], section[aria-label=Lists]",
+  Digit2: "[data-column] [data-task]",
+  Digit3: "[role=row][data-task]",
+  Digit4: "[data-day] [data-task]",
+  Digit5: "[data-bar]",
+};
 const results = [];
 const middle = (times) => times.toSorted((a, b) => a - b)[Math.floor(times.length / 2)];
 const note = (name, limit, times) => results.push({ name, limit, times });
@@ -45,6 +51,7 @@ try {
   await measureViews(page);
   await measureEdits(page);
   await measureDrag(page);
+  await measureDates(page);
   await page.screenshot({ path: "shots/real-app-10000.png" });
   await close();
 } finally {
@@ -114,8 +121,12 @@ async function measureViews(page) {
     ["Backlog", "Digit3", "Open a list of 2,500 tasks"],
     ["Backlog", "Digit2", "Open its board"],
     ["Backlog", "Digit1", "Open its overview"],
+    ["Backlog", "Digit4", "Open its calendar"],
+    ["Backlog", "Digit5", "Open its timeline"],
     ["Work", "Digit3", "Open the largest space as a list"],
     ["Work", "Digit2", "Open the largest space as a board"],
+    ["Work", "Digit4", "Open the largest space as a calendar"],
+    ["Work", "Digit5", "Open the largest space as a timeline"],
   ];
   for (const [place, code, name] of views) {
     await show(page, place, code);
@@ -194,47 +205,106 @@ async function measureEdits(page) {
   })));
 }
 
-/** With the real mouse. The clock starts when the button is let go. */
+/** On the board, from column to column. */
 async function measureDrag(page) {
-  const drops = [];
-  const frames = [];
+  const [drops, frames] = [[], []];
   for (let i = 0; i < 6; i++) {
     const card = await page.locator("[data-column]").nth(0).locator("[data-task]").nth(1).boundingBox();
     const goal = await page.locator("[data-column]").nth(1).locator("[data-task]").nth(i % 3).boundingBox();
     await page.evaluate(() => {
       const before = window.count(0);
-      window.frames = [];
-      window.dropped = new Promise((resolve) => {
-        let last = performance.now();
-        let going = true;
-        const tick = async () => {
-          while (going) {
-            await window.frame();
-            window.frames.push(performance.now() - last);
-            last = performance.now();
-          }
-        };
-        void tick();
-        addEventListener("pointerup", async () => {
-          going = false;
-          const started = performance.now();
-          await window.until(() => window.count(0) !== before);
-          await window.frame();
-          resolve(performance.now() - started);
-        }, { once: true, capture: true });
-      });
+      window.landed = () => window.count(0) !== before;
     });
-    await page.mouse.move(card.x + 80, card.y + 12);
-    await page.mouse.down();
-    await page.mouse.move(card.x + 95, card.y + 24, { steps: 3 });
-    await page.mouse.move(goal.x + 80, goal.y + 8, { steps: 25 });
-    await page.mouse.up();
-    drops.push(await page.evaluate(() => window.dropped));
-    frames.push(...(await page.evaluate(() => window.frames)));
-    await page.waitForTimeout(100);
+    await drag(page, { x: card.x + 80, y: card.y + 12 }, { x: goal.x + 80, y: goal.y + 8 }, drops, frames);
   }
   note("Drop a card in another column", EDIT, drops);
   note("One frame while dragging", null, frames);
+}
+
+/** On the calendar to another day, and on the timeline three days on. */
+async function measureDates(page) {
+  await show(page, "Work", "Digit4");
+  const [days, dayFrames] = [[], []];
+  for (let i = 0; i < 6; i++) {
+    const [from, to] = [14 + (i % 2), 9 + i];
+    const card = await page.locator("[data-day]").nth(from).locator("[data-task]").first().boundingBox();
+    const goal = await page.locator("[data-day]").nth(to).boundingBox();
+    await page.evaluate((from) => {
+      const day = document.querySelectorAll("[data-day]")[from];
+      const id = day.querySelector("[data-task]").dataset.task;
+      window.landed = () => !day.querySelector(`[data-task="${id}"]`);
+    }, from);
+    await drag(page, { x: card.x + 20, y: card.y + 8 }, { x: goal.x + goal.width / 2, y: goal.y + goal.height / 2 }, days, dayFrames);
+  }
+  note("Drop a task on another day of the calendar", EDIT, days);
+  note("One frame while dragging there", null, dayFrames);
+
+  await show(page, "Work", "Digit5");
+  // The earliest bars are far back, so go where the days in sight have some.
+  await page.evaluate(async () => {
+    const scroller = document.querySelector("[role=grid] > div");
+    scroller.scrollTop = scroller.scrollHeight * 0.35;
+    await window.until(() => document.querySelector("[aria-label*='show the dates of']"));
+    document.querySelectorAll("[aria-label*='show the dates of']")[8].click();
+  });
+  await page.waitForTimeout(800);
+  const [bars, barFrames] = [[], []];
+  for (let i = 0; i < 6; i++) {
+    const from = await page.evaluate(() => {
+      const grid = document.querySelector("[role=grid]").getBoundingClientRect();
+      const bar = [...document.querySelectorAll("[data-bar]")].find((bar) => {
+        const box = bar.getBoundingClientRect();
+        return box.left > grid.left + 300 && box.right < grid.right - 200 && box.top > grid.top + 120 && box.bottom < grid.bottom - 60;
+      });
+      const id = bar.closest("[data-task]").dataset.task;
+      const before = bar.title;
+      window.landed = () => {
+        const now = document.querySelector(`[data-task="${id}"] [data-bar]`);
+        // While it is dragged it already shows its new days.
+        return !now || (now.title !== before && !now.classList.contains("cursor-grabbing"));
+      };
+      const box = bar.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    });
+    await drag(page, from, { x: from.x + 129, y: from.y }, bars, barFrames);
+  }
+  note("Drop a bar on other days of the timeline", EDIT, bars);
+  note("One frame while dragging there", null, barFrames);
+  await page.screenshot({ path: "shots/real-app-timeline-10000.png" });
+}
+
+/** With the real mouse. The clock starts when the button is let go, and stops when `window.landed` says so. */
+async function drag(page, from, to, drops, frames) {
+  await page.evaluate(() => {
+    window.frames = [];
+    window.dropped = new Promise((resolve) => {
+      let last = performance.now();
+      let going = true;
+      const tick = async () => {
+        while (going) {
+          await window.frame();
+          window.frames.push(performance.now() - last);
+          last = performance.now();
+        }
+      };
+      void tick();
+      addEventListener("pointerup", async () => {
+        going = false;
+        const started = performance.now();
+        await window.until(window.landed);
+        await window.frame();
+        resolve(performance.now() - started);
+      }, { once: true, capture: true });
+    });
+  });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 15, from.y + 12, { steps: 3 });
+  await page.mouse.move(to.x, to.y, { steps: 25 });
+  await page.mouse.up();
+  drops.push(await page.evaluate(() => window.dropped));
+  frames.push(...(await page.evaluate(() => window.frames)));
+  await page.waitForTimeout(100);
 }
 
 async function times(count, once) {

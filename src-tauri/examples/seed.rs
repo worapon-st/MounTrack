@@ -127,11 +127,23 @@ fn main() -> Result<()> {
         .collect::<rusqlite::Result<_>>()?;
     let mut seed = Seed { conn, dice: Dice(0x5EED_2026), days };
     seed.fill()?;
+    seed.spread()?;
 
     let count = |table: &str| -> Result<i64> {
         Ok(seed.conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get(0))?)
     };
-    for table in ["space", "folder", "list", "task", "checklist_item", "tag", "item_tag", "field_value"] {
+    for table in [
+        "space",
+        "folder",
+        "list",
+        "task",
+        "checklist_item",
+        "tag",
+        "item_tag",
+        "field_value",
+        "dependency",
+        "time_entry",
+    ] {
         println!("{:>7} {}", count(table)?, table.replace('_', " "));
     }
     println!("in {:.1} s, in {}", start.elapsed().as_secs_f32(), dir.display());
@@ -231,6 +243,7 @@ impl Seed {
 
         let (mut made, mut parent) = (0, None);
         let mut subtasks = 0;
+        let mut parents: Vec<String> = Vec::new();
         while made < size {
             let below = if subtasks > 0 { parent.clone() } else { None };
             let is_subtask = below.is_some();
@@ -246,8 +259,44 @@ impl Seed {
             if self.dice.percent(8) {
                 self.checklist(&id)?;
             }
+            // A task only waits for earlier ones, so there is never a circle.
+            if self.dice.percent(8) && !parents.is_empty() {
+                let near = parents.len().saturating_sub(30);
+                let blocker = self.dice.pick(&parents[near..]);
+                self.act(Action::EditTasks {
+                    ids: vec![id.clone()],
+                    edits: vec![TaskEdit::AddBlocker(blocker)],
+                })?;
+            }
+            if self.dice.percent(8) {
+                self.time(&id)?;
+            }
+            parents.push(id.clone());
             parent = Some(id);
         }
+        Ok(())
+    }
+
+    fn time(&mut self, task: &str) -> Result<()> {
+        for _ in 0..1 + self.dice.roll(3) {
+            let (day, hour) = (self.day(-40, -1), 1 + self.dice.roll(12));
+            let minutes = 10 + self.dice.roll(50);
+            self.act(Action::AddTime {
+                task_id: task.into(),
+                started_at: format!("{day}T{hour:02}:00:00Z"),
+                ended_at: format!("{day}T{hour:02}:{minutes:02}:00Z"),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// As if all of it was done over the last four months, so projects have a past.
+    fn spread(&mut self) -> Result<()> {
+        self.conn.execute(
+            "UPDATE activity SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at,
+               '-' || (120 * ((SELECT max(seq) FROM activity) - seq) / (SELECT max(seq) FROM activity)) || ' days')",
+            [],
+        )?;
         Ok(())
     }
 

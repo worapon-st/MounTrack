@@ -11,6 +11,7 @@ import type {
   ItemRef,
   Link,
   OpenTabs,
+  ProgressDay,
   Reverted,
   SearchHit,
   Settings,
@@ -31,6 +32,8 @@ export interface Api {
     task(id: string): Promise<TaskDetail>;
     /** The last things that happened to the tasks of a folder or a list. */
     changes(item: ItemRef): Promise<ChangeLine[]>;
+    /** How many tasks a folder or a list had, by the end of every day on which that changed. */
+    progress(item: ItemRef): Promise<ProgressDay[]>;
     trash(): Promise<TrashItem[]>;
     doc(id: string): Promise<DocDetail>;
     /** Older texts of a doc, the newest first. */
